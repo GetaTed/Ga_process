@@ -1,0 +1,529 @@
+---
+title: "ICE Website Data Download Report – June 2024"
+date: "1 June 2024 – 30 June 2024"
+output:
+  word_document:
+    toc: yes
+  html_document:
+    df_print: paged
+    toc: yes
+always_allow_html: yes
+---
+```{r setup1, include=FALSE}
+library(dplyr)
+library(tidyverse)
+library(reshape2)
+library(ggplot2)
+library(plotly)
+library(RColorBrewer)
+library(openxlsx)
+library(knitr)
+library(magrittr)
+library(flextable)
+
+rm(list = ls())
+```
+
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE)
+```
+
+
+```{r files, include=FALSE}
+
+Tag_tree <- read.xlsx("Mapping_file.xlsx", sheet = 1)
+Tag_tree <- data.frame(Tag_tree, stringsAsFactors = F)
+
+# set the directory to where you have your files saved
+#setwd("../2022/May 1-15/")
+
+
+
+
+visits <- read.csv("Visits_January2.csv", stringsAsFactors = FALSE)
+Geography <- read.csv("Geography_January2.csv", stringsAsFactors = FALSE)
+browser <- read.csv("Browsers_January2.csv",stringsAsFactors = FALSE)
+events <- read.csv("Events_January2.csv", stringsAsFactors = FALSE)
+
+# visits <- read.csv("Visits_August24-1-2.csv", stringsAsFactors = FALSE)
+# Geography <- read.csv("Geography_August24-1-2.csv", stringsAsFactors = FALSE)
+# browser <- read.csv("Browser_August24-1-2.csv")
+# events <- read.csv("Events_Auguest24-1-2.csv", stringsAsFactors = FALSE)
+
+# visits <- read.csv("Visits_070124_detail.csv", stringsAsFactors = FALSE)
+# Geography <- read.csv("Geography_070124_detail_2.csv", stringsAsFactors = FALSE)
+# browser <- read.csv("Browser_070124_detail.csv")
+# events <- read.csv("Events_070124_detail.csv", stringsAsFactors = FALSE)
+
+
+# visits <- read.csv("Visits_0424.csv", stringsAsFactors = FALSE)
+# Geography <- read.csv("Geography_0424.csv", stringsAsFactors = FALSE)
+# #browser <- read.csv("Browser_070124_detail.csv")
+# events <- read.csv("Events_0424.csv", stringsAsFactors = FALSE)
+
+```
+
+
+```{r events, include=FALSE }
+
+events <- subset(events, events$Event.Label!="FALSE")
+events <- subset(events, events$Event.Label!="")
+# get the unique event categories 
+Event_category <- unique(events$Event.Category)
+
+#create a list of lists based on each event category
+Report <- list()
+for ( i in 1:length(Event_category)){
+  
+  Report[[i]]<- subset(events, Event.Category==Event_category[i])
+}
+# change the list names
+names(Report) <- Event_category
+# unlist the list to multiple dataframes
+
+list2env(Report, .GlobalEnv)
+```
+
+
+```{r visits, echo=FALSE}
+# make sure all the numbers are coming from the production site
+visits_production <- visits %>% filter(!str_detect(tolower(Page.location), "test"))
+visits_production <- visits_production %>% filter(!str_detect(tolower(Page.location), "dev"))
+visits_production <- visits_production %>% filter(!str_detect(tolower(Page.location), "dv"))
+
+# visits_production$Bounce.Rate <- visits_production$Bounce.Rate*100 
+
+visits_production$"Average.engagement.time.per.session" <- 
+visits_production$"Average.engagement.time.per.session" <- round(visits_production$"Average.engagement.time.per.session" , 0)
+#visits_production
+
+colnames(visits_production)<- c("Page","Page.path",	"Users",	"New Users",	"Pageviews",	"Unique Pageviews",	"Bounce Rate (%)",	"Avg. Time on Page (s)")
+# clean up and remove the extra terms and lines
+#visits_production$Page<- gsub("ice.ntp.niehs.nih.gov/", "", visits_production$Page)
+# if more unfamiliar terms are appearing in the download file change them here
+#
+
+phrases_to_fix_v <- c(
+  "index.html#!search" = "Search",
+  "updates&section=news" = "News",
+  "index.html" = "Home Page",
+  "search" = "Search",
+  "tools" = "Tools",
+  "datasetdescription" = "Data Sets",
+  "Data Sets)." = "Data Sets",
+   "updates" = "Updates",
+  "about" = "About",
+  "userguides" = "User Guides",
+  "USERGUIDES" = "User Guides",
+  "/USERGUIDES" = "User Guides",
+  "chemicalquicklists" = "Chemical Quick Lists",
+  "ChemicalQuickLists" = "Chemical Quick Lists",
+  "index.php" = "Home Page",
+  "faq" = "FAQ",
+  "contactus" = "Contact ICE",
+  "pubandpres" = "Publications and Presentations",
+  "api" = "Rest API",
+  "icevideos" = "ICE Videos",
+  "ICEVIDEOS" = "ICE Videos",
+  "icevideos" = "ICE Videos",
+  "ICEVIDEOS" = "ICE Videos",
+  "troubleshooting" = "Troubleshooting",
+  "index.html#!refchemlist" = "Chemical Quick Lists",
+  "DATASETDESCRIPTION"="Data Sets"
+)
+
+columns_to_modify_v <- c("Page","Page.path")
+
+replace_phrases_v <- function(text, replacements) {
+  for (pattern in names(replacements)) {
+    text <- gsub(pattern, replacements[[pattern]], text)
+  }
+  return(text)
+}
+
+visits_production[columns_to_modify_v] <- lapply(visits_production[columns_to_modify_v], function(col) {
+  sapply(col, replace_phrases_v, replacements = phrases_to_fix_v)
+})
+
+#original site visits extracted data had a paranthesis at end causing a duplicate entry of datasets 
+visits_production$Page <- gsub("\\)$","", visits_production$Page)
+########################### check with cathy, offline-stub.html
+
+convert_to_seconds <- function(time_str) {
+  time_parts <- as.numeric(time_str)
+  seconds <- (time_parts[1]* 1)
+  return(seconds)
+}
+
+# Apply the function to the column
+
+visits_production$"Avg. Time on Page (s)" <- sapply(visits_production$"Avg. Time on Page (s)", convert_to_seconds)
+
+
+#visits_production$"Bounce.rate" <- visits$"Bounce.rate"
+
+# Drop column "Avg. Time on Page (s)"
+visits_production <- visits_production[, !colnames(visits_production) %in% "Engaged.sessions.per.active.user"]
+
+#visits_production<-select(visits_production,-Bounce_Rate)
+
+#visits_production <- visits_production %>% drop_na()
+#visits_production<-visits_production[!is.na(visits_production$Page),]
+#visits_production <- visits_production[-(12),] 
+
+visits_production <- subset(visits_production, !(Page %in% c("hudson")))
+visits_production <- subset(visits_production, !(Page %in% c("dsid_database")))
+visits_production <- subset(visits_production, !(Page %in% c("logon.htm")))
+visits_production <- subset(visits_production, !(Page %in% c("offline-stub.html")))
+
+#visits_production <- visits_production %>% mutate(Page.path = gsub("/$", "Home Page", Page.path))
+
+visits_production$Page.path<- gsub("/", "", visits_production$Page.path)
+
+#visits_production2 <- visits_production[,-1]
+visits_production2 <- visits_production
+visits_production2$"Bounce Rate (%)" <- round(visits_production$"Bounce Rate (%)", digits = 2)
+visits_production2$"Views per active user" <- round(visits_production$"Views per active user", digits = 0)
+
+visits_production2$"Avg. Time on Page (s)" <- round(visits_production$"Avg. Time on Page (s)", digits = 0)
+
+visits_production2$"Engaged sessions per active user" <- round(visits_production$"Engaged sessions per active user", digits = 0)
+
+visits_production2 <- visits_production2 %>%
+  group_by(Page) %>%
+  summarize(across(where(is.numeric), sum))
+
+
+# visits_production2$"Bounce Rate (%)" <- round(visits_production$"Bounce Rate (%)", digits = 2)
+# visits_production2$"Unique Pageviews" <- round(visits_production$"Unique Pageviews", digits = 0)
+
+
+
+```
+
+
+```{r Page_visits, echo=FALSE}
+# get the metrics for the individual pages
+
+
+#Page_Visits <- documentation[, c(1,5,6)]
+
+Page_Visits <- documentation[, c("Page.title","Event.Label","Event.count") ]
+colnames(Page_Visits) <- c("Page Title", "Sub-pages", "Total Views")
+#######################################################
+# # in case there are terms with special characters (these sometimes will appear)
+#Page_Visits$`Page Title`<-gsub("綜合化學環境（ICE）","Non-English_Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-gsub("統合化学環境","統合化学環境 (ICE)", Page_Visits$`Page Title`)
+
+# Page_Visits$`Page Title`<-gsub("소식","Non-English_News", Page_Visits$`Page Title`)
+# Page_Visits$`Page Title`<-gsub("データセット","Non-English_ICE Data Sets", Page_Visits$`Page Title`)
+# Page_Visits$`Page Title`<-gsub("ICE 數據集","Non-English_ICE Data Sets", Page_Visits$`Page Title`)
+
+
+#Page_Visits$`Page Title`<-gsub("冰","ICE Data Sets", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title` <- gsub("ICEå¸®åŠ©", "ICE Help", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("О ДВС", "About ICE", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("아이스 도움말", "ICE Help", Page_Visits$`Page Title`)
+
+
+
+#Page_Visits$`Page Title`<-gsub("ICEæ•°æ®é›†","ICE Data Sets", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-gsub("ICEæ•°æ®é›†","About ICE", Page_Visits$`Page Title`)
+#$`Page Title`<-gsub("ã‚¢ãƒƒãƒ—ãƒ‡ãƒ¼ãƒˆã¨ãƒ‹ãƒ¥ãƒ¼ã‚¹","Updates and News", Page_Visits$`Page Title`)
+
+Page_Visits$`Page Title`<-sub("- https://ice.ntp.niehs.nih.gov/", "", Page_Visits$`Page Title`)
+
+Page_Visits$`Page Title`<-gsub("出版物とプレゼンテーション","出版物とプレゼンテーション (Publications and presentations)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`<-gsub("ニュース","ニュース (News)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`<-gsub("ICE 데이터 세트","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+
+Page_Visits$`Page Title`<-gsub("ICE ヘルプ","ICE Help", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`<-gsub("ICE 搜尋","ICE Search", Page_Visits$`Page Title`)
+
+
+#Page_Visits$`Page Title`<-gsub("綜合化學環境 +","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-gsub("綜合化學環境（ICE) ","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-sub("- https://ice.ntp.niehs.nih.gov/", "", Page_Visits$`Page Title`)
+
+
+Page_Visits$`Page Title` <- gsub("綜合化學環境\\s*.*", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("冰", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("ICE数据集 --- ICE Data Sets", "ICE Data Sets", Page_Visits$`Page Title`)
+
+
+Page_Visits$`Page Title` <- gsub("ICEDataSets", "ICE Dat Sets", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("ICEHelp", "ICE Help", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`  <- gsub("ICE Dat Sets", "ICE Data Sets", Page_Visits$`Page Title` )
+
+
+
+#Page_Visits$`Page Title` <- gsub("[^[:graph:][:alnum:][:space:]]+", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+
+
+#Page_Visits$`Page Title`<-gsub("ICE 데이터 세트 (Data Sets) ","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+
+#ICE 데이터 세트 (Data Sets)
+
+Page_Visits$`Page Title` <- gsub("综合化学环境 （ICE）", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("数据集", " Data Sets", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("帮助", " Help", Page_Visits$`Page Title`)
+
+Page_Visits$"Sub-pages" <- gsub("CurveSurferHelpVideos", "Curve Surfer Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("ExposurePredictions", "Exposure Predictions", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("ICEHelpVideos", "ICE Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("IVIVEHelpVideos", "IVIVE Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("PBPKHelpVideos", "PBPK Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("DataSets", "Data Sets", Page_Visits$"Sub-pages")
+
+
+
+Page_Visits$"Sub-pages" <- gsub("ReleaseNotes", "Release Notes", Page_Visits$"Sub-pages")
+Page_Visits$"Sub-pages" <- gsub("AboutICE", "About ICE", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("SearchHelpVideos", "Search Help Videos", Page_Visits$"Sub-pages")
+Page_Visits$"Page Title" <- gsub("IntegratedChemicalEnvironment\\(ICE\\)", "Integrated Chemical Environment (ICE)", Page_Visits$"Page Title")
+
+# make sure the counts are numeric
+Page_Visits$`Total Views`<- as.numeric(Page_Visits$`Total Views`)
+# group the files counts with same name
+Page_Visits<- Page_Visits %>% group_by(`Page Title`, `Sub-pages`) %>% summarize(`Total Views` = sum(`Total Views`))
+Page_Visits <- Page_Visits[complete.cases(Page_Visits$"Total Views"), ]
+
+```
+
+
+```{r geographu_count, echo=FALSE}
+#sub <- Geography[, -2]
+sub <- Geography[, names(Geography)[!names(Geography) == "Region"]]
+# make sure the counts are numeric
+sub$Users <- as.numeric(sub$"Total.users")
+sub$New.Users <- as.numeric(sub$"New.users" )
+sub$Unique.Pageviews <- as.numeric(sub$"Views.per.active.user")
+
+sub$Unique.Pageviews <-round(sub$Unique.Pageviews, digits= 0)
+# group the files counts with same name 
+sub_new <- sub %>%  group_by(Country) %>% 
+          summarise(Users = sum(Users),
+                    New.Users = sum(New.Users),
+                    Unique.Pageviews = sum(Unique.Pageviews))
+
+sub_new <- sub_new[order(-sub_new$Users),]
+
+```
+
+
+# ICE Downloads
+The number of files downloaded. These files include the data sets, chemical quick lists Moe of Action (MOA), and user guides. All the chemical quick lists are downloaded as Excel files. The data sets all downloaded as Excel files except the Tox21 data from invitrodb, which is downloaded as a .ZIP file. All downloadable user guides are in PDF format. 
+
+
+
+```{r downloads, include=FALSE}
+# get all the download files
+dd<- mget(ls(pattern = "*ownload")) %>% bind_rows()
+# separate the download sources
+dd$Source <- str_extract(dd$Event.Label, "casreferencelist|DataonICE|UserGuides|dynamic|MOA|TemplateAssayFileForIVIVE|invivo_overlay|InVivoData_overlay|InVitroData_Assays|meeting|REST%20API")
+
+# rename them to proper names and remove the extra text from them
+dd$Source <- gsub("casreferencelist", "Chemical Quick Lists", dd$Source)
+dd$Source <- gsub("meeting", "Publications And Presentations", dd$Source)
+dd$Source <- gsub("DataonICE", "Data Sets", dd$Source)
+dd$Source <- gsub ("dynamic", "Results Download", dd$Source)
+dd$Source <- gsub ("invivo_overlay", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("TemplateAssayFileForIVIVE", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("Template_InVitroData_Assays", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("Template_InVivoData_overlay", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("REST%20API", "REST API", dd$Source)
+dd$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/casreferencelists/", "", dd$Event.Label)
+dd$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/DataonICE/", "", dd$Event.Label)
+#dd$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/UserGuides/", "UserGuides", dd$Event.Label)
+dd$Event.Label <- gsub(".*/","",dd$Event.Label)
+dd$Event.Label<- gsub("%20", " ", dd$Event.Label)
+#dd$Page.Title <- gsub("ICEæœç´¢", "ICE Search", dd$Page.Title)
+#dd$Page.Title <- gsub("ICEåŒ–å�¦å¿«é€Ÿæ¸…å•", "ICE Chemical Quick Lists", dd$Page.Title)
+```
+
+```{r}
+# remove the extra info from the file names
+dd2 <- as.data.frame(sapply(dd, function(x) gsub("2022.*.xlsx", ".xlsx", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2022.*.txt", ".txt", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2022.*.pdf", ".pdf", x )))
+
+dd2 <- as.data.frame(sapply(dd, function(x) gsub("2023.*.xlsx", ".xlsx", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2023.*.txt", ".txt", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2023.*.pdf", ".pdf", x )))
+
+dd2 <- as.data.frame(sapply(dd, function(x) gsub("2024.*.xlsx", ".xlsx", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2024.*.txt", ".txt", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2024.*.pdf", ".pdf", x )))
+
+colnames(dd2)<- c("Page_Title","Page","Event_Category","Event_Action", "File_Name", "Number_of_Downloads" , "Source")
+# in case there are terms with special characters (these sometimes will appear)
+dd2$Page_Title<- gsub("아이스 도구", "ICE Tools", dd2$Page_Title)
+dd2$Page_Title<- gsub("データセット", "ICE Data Sets", dd2$Page_Title)
+# 
+#dd2$File_Name<- gsub("EPA_Active_Ingredients.xlsx", "EPA Pesticide Active Ingredients.xlsx", dd2$File_Name)
+#dd2$File_Name<- gsub("Geneo", "Geno", dd2$File_Name)
+
+
+# make sure the counts are numeric
+dd2$Number_of_Downloads<- as.numeric(dd2$Number_of_Download)
+
+dd2 <- dd2[!is.na(dd2$Source),]
+
+```
+
+```{r datasets_table2, echo=FALSE}
+#these six-pack assays were tagged to results download by mistake
+dd3<- dd2 %>% group_by(Page_Title, Source, File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+# dd3$Source[dd3$File_Name=="Acute+Dermal+Toxicity.xlsx"]<-"Data Sets"
+# dd3$Source[dd3$File_Name=="Acute+Inhalation+Toxicity.xlsx"]<-"Data Sets"
+# dd3$Source[dd3$File_Name=="Acute+Oral+Toxicity.xlsx"]<-"Data Sets"
+# dd3$Source[dd3$File_Name=="Eye+Irritation.xlsx"]<-"Data Sets"
+# dd3$Source[dd3$File_Name=="Skin+Irritation.xlsx"]<-"Data Sets"
+# dd3$Source[dd3$File_Name=="Skin+Sensitization.xlsx"]<-"Data Sets"
+
+
+
+
+# group the files counts with same name 
+#dd3<- dd2 %>% group_by(Page_Title, Source, File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+
+```
+
+
+```{r source, include=FALSE}
+# make sure no duplicates are getting called
+source<- unique(dd3$Source)
+# create a list of all
+download_source <- list()
+for ( i in 1:length(source)){
+  
+  download_source[[i]]<- subset(dd3, Source==source[i])
+  
+}
+# change the list names
+names(download_source) <- source
+# unlist the list to multiple dataframes
+list2env(download_source, .GlobalEnv)
+
+```
+
+## Data Sets 
+Downloads of data sets from the Data Sets Description  page on the production site. 
+
+
+
+**Table 4.** Data Sets Downloads 
+```{r datasets_table, echo=FALSE}
+
+`Data Sets`$Page_Title <-"ICE Data Sets"
+#DS <- `Data Sets`[,-1:-2]
+DS <- `Data Sets`[, names(`Data Sets`)[!names(`Data Sets`) %in% c("Page_Title","Source")]]
+DS<- DS %>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+#DS$Toxicity_Endpoint <- as.character(Tag_tree$Assay_Top_Level[match(DS$File_Name, Tag_tree$Event.Label)])
+# 
+#DS<- DS %>% group_by(File_Name, Toxicity_Endpoint) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+DS<-DS[order(DS$Number_of_Downloads, decreasing=TRUE),]
+
+ft<- flextable(DS) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+ # footnote( i = 1, j = 1, ref_symbols = "*",
+#            value = as_paragraph("Six-pack assay data sets downloaded from Mixture Search page"), part = "header") %>%
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+```
+
+
+## Mode of Action (MOA)
+Downloads of lists of assays that map to the mode of action from the Data Sets Description page on the production site. 
+
+**Table 5.** Mode of Action Assay List Downloads
+```{r MOA_table, echo=FALSE}
+
+MOA<- MOA %>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+MOA<-MOA[order(MOA$Number_of_Downloads, decreasing=TRUE),]
+ft<- flextable(MOA[, names(MOA)[!names(MOA) %in% c("Source")]]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+```
+
+## Chemical Quick Lists
+Downloads of Chemical Quick Lists  from either the Chemical Quick Lists description page or the "Select Chemicals" dialog in the Search or Tools interface. The (R) indicates that the Chemical Quick List is a reference list. Some list file names may appear similar to another list. This is due to the change of the quick lists name upon updates for the new release. 
+
+
+
+**Table 6.** Chemical Quick Lists Downloads
+```{r CCQL_table, echo=FALSE}
+cql_1<-`Chemical Quick Lists`
+
+
+cql_1$Page_Title<-gsub("内燃机工具","内燃机工具 (Internal combustion engine tools)", cql_1$`Page_Title`)
+cql_1$Page_Title<-gsub("化學品快速列表","化學品快速列表 (Chemical Quick List)", cql_1$`Page_Title`)
+
+cql_1<- cql_1 %>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+
+cql_1<-cql_1[order(cql_1$Number_of_Downloads, decreasing=TRUE),]
+
+ft<- flextable(cql_1[, names(cql_1)[!names(cql_1) %in% "Source"]]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+#  footnote( i = 1, j = 1, ref_symbols = "*",
+#           value = as_paragraph("ICE Tools, change in character due to language encoding"), part = "header") %>%
+
+ #autofit(ft, add_w = 0, add_h = 0)
+ft
+
+```
+
+
+## User Guides
+Total number of PDF user guides downloaded. There were two user guides available for download, IVIVE and Chemical Characterization. In the current report, only the IVIVE user guide was downloaded from the production site.
+
+
+**Table 7.** User Guides Downloads
+```{r user_table, echo=FALSE}
+UserGuides<- subset(UserGuides, UserGuides$Page_Title!="Help Videos")
+
+UserGuides$Page_Title<- gsub("ICESearch", "ICE Search", UserGuides$Page_Title)
+UserGuides$Page_Title<- gsub("ICETools", "ICE Tools", UserGuides$Page_Title)
+
+UserGuides$Page_Title<- gsub("IntegratedChemicalEnvironment\\(ICE\\)", "Integrated Chemical Environment (ICE)", UserGuides$Page_Title)
+
+
+UserGuides2 <- UserGuides %>%
+  group_by(Page_Title, File_Name) %>%
+  summarize(
+    Number_of_Downloads = sum(Number_of_Downloads),
+    .groups = 'drop'  # This removes the grouping after summarization
+  )
+
+UserGuides2<- UserGuides2%>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+UserGuides2<-UserGuides2[order(UserGuides2$Number_of_Downloads, decreasing=TRUE),]
+
+ft<- flextable(UserGuides2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 0, add_h = 0)
+ft
+
+```

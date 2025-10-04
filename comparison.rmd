@@ -1,0 +1,242 @@
+---
+title: "May, June, July, and August comparison report"
+date: "May 2021 - August 2021"
+output:
+  word_document: 
+    toc: yes
+---
+
+```{r setup1, include=FALSE}
+rm(list = ls())
+```
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE)
+```
+
+# ICE Analytics
+This is a compiled of **unsampled data** from Google Analytics for ICE Production (public) site. The Test site have been removed. This report contains summary information on user statistics from live site from three time periods:
+
+
+  1. **May 01-15, 2021**
+  2. **May 16-31, 2021**
+  3. **June 01-15, 2021**
+  4. **June 16-30, 2021**
+  5. **July 01-15, 2021**
+  6. **July 16-31, 2021**
+  7. **August 01-15, 2021**
+  8. **August 16-31, 2021**
+
+
+These periods represent periods after **ICE 3.4** release (June 7, 2020), **NICEATM news announement** of the launch (June 16, 2021), and **Officec of Data Science ICE webinar** (August 18, 2021). 
+
+Note that some metrics may change or not captured, depending on the changes and updates to ICE release. Feedback on what metrics should be added or removed are welcomed. 
+
+
+
+
+```{r files, include=FALSE}
+library(dplyr)
+library(tidyverse)
+library(reshape2)
+library(ggplot2)
+library(forcats)
+library(plotly)
+library(viridis)
+library(RColorBrewer)
+library(xlsx)
+library(knitr)
+library(magrittr)
+library(flextable)
+library(stringi)
+library(tidyr)
+
+
+Tag_tree <- read.xlsx("Mapping_file.xlsx", sheetIndex = 1, stringsAsFactors = FALSE)
+#Tag_tree <- read.xlsx("Assaylist_2019-10-28_v2.8.xlsx", sheetIndex = 2)
+
+
+
+```
+
+# ICE Overall Metrics
+
+* **Terms and definitions:**
+
+  * **Users (visitor):** Number of unique users that visited the page; and initiated at least one session during the date range. 
+
+  * **New Users:** Number of first-time users during the selected date range. 
+
+  * **Pageviews:** Number of times a page was viewed. Example: a single user loading a page five times in a session will generate five pageviews. If a user returns to a page from a subsequent page using the browser’s back arrow, this will count as two views on the first page.
+
+  * **Unique Pageviews:** Number of sessions during which a page was viewed at least once. There can only be one unique pageview per page per session. Example: a single user loading a specific page five times will only generate one unique page view of the page per session.
+
+  * **Bounce rate:** The percent of visits where a user leaves the website without viewing anything other than the landing page. Depending on the page, we would want this to be high (text pages) or lower (tools pages).
+
+  * **Avg Time on Page:** Average time (in seconds) a user interacts with the page. If the user leaves the site after viewing one page only (recorded as a "bounce") no time is recorded. Google can’t measure time on the page if it’s the last page visited.
+
+
+```{r data, echo=FALSE}
+
+
+setwd("../2021/compiled/overall site visits/bi-monthly/may_june_july_august/")
+temp_vis = list.files(pattern="*.csv")
+visits <- data.frame() # create an empty data frame
+
+# read all the unsampled files and save int o one data frame
+for (i in 1:length(temp_vis)) {
+  # read the files
+  bs1 <- read.csv(temp_vis[i],skip=35, nrows=1)
+ # add the month to data in a new column
+  bs1$Time_Period <- str_extract(temp_vis[i], pattern="^.*(?=\\.)")
+  # appened to the data frame
+  visits <- rbind(visits, bs1)
+
+}
+
+visits$Time_Period <- gsub("Analytics HHS Agency Profile NTP ICE - Report JAA Overall Site Visits ", "", visits$Time_Period)
+visits$Time_Period <- stri_sub(visits$Time_Period, 1, -18)
+
+visits$Time_Period <- gsub("May 1-15 ", "1. May 01-15",visits$Time_Period )
+visits$Time_Period <- gsub("May 16-31 ", "2. May 16-31", visits$Time_Period )
+visits$Time_Period <- gsub("June 1-15 ", "3. June 01-15",visits$Time_Period )
+visits$Time_Period <- gsub("June 16-30 ", "4. June 16-30", visits$Time_Period )
+visits$Time_Period <- gsub("July 1-15 ", "5. July 01-15",visits$Time_Period )
+visits$Time_Period <- gsub("July 16-31 ", "6. July 16-31", visits$Time_Period )
+visits$Time_Period <- gsub("August 1-15 ", "7. August 01-15",visits$Time_Period )
+visits$Time_Period <- gsub("August 16-31 ", "8. August 16-31", visits$Time_Period )
+
+# reorder the dataframe
+visits <- visits[,c(7,1:6)]
+# make sure all coumns are numeric
+visits[sapply(visits[,-1], is.factor)] <- lapply(visits[sapply(visits[,-1], is.factor)], function(x) as.numeric(as.character(x)))
+# replace NA with 0
+visits[is.na(visits)] <- 0
+# rename the columns
+colnames(visits)<- c("Time_Period", "Users",	"New_Users",	"Pageviews",	"Unique_Pageviews",	"Bounce_Rate_perc.",	"Avg_Time_on_Page_sec.")
+
+visits <- visits[order(visits$Time_Period),]
+
+
+library(lubridate)
+res <- hms(visits$Avg_Time_on_Page_sec.)        # format to 'hours:minutes:seconds'
+sec <-as.character(hour(res)*360 + seconds(res))       # convert hours to minutes, and add minutes)
+sec <- gsub("S","", sec)   # remove S from the numbers
+
+visits$Avg_Time_on_Page_sec. <- sec
+visits$Bounce_Rate_perc. <- gsub("%", "", visits$Bounce_Rate_perc.)
+visits$Pageviews <- gsub(",","", visits$Pageviews)
+visits$Unique_Pageviews <- gsub(",","", visits$Unique_Pageviews)
+
+
+```
+
+
+
+**Table 1.** Overall Site Metrics
+```{r visits table a, echo=FALSE}
+ 
+
+ft<- flextable(visits) %>%
+  theme_zebra() 
+
+ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+
+**Figure for Table 1:** Site Metrics Comparing Three Time Periods.
+
+
+```{r visits graph a, fig.height = 10, fig.width = 10, echo=FALSE}
+ 
+vis <- melt(visits, id.vars = "Time_Period")
+vis$value <- as.numeric(vis$value)
+#$Time_Period <- factor(vis$Time_Period, levels = rev(levels(vis$Time_Period)))
+
+ggplot(vis, aes(x=variable, y=value, fill=Time_Period)) + 
+  geom_bar(stat = "identity", position = "dodge") +
+  coord_flip() + 
+  guides(fill = guide_legend())+
+          scale_fill_viridis_d(breaks = rev, direction = -1)
+```
+
+
+# ICE Tools
+
+These metrics were generated once the user enters the tool either from the homepage thumbnails, or from the tabs on top of the homepage. Other metrics point at everytime the tool is run and results were displayed. 
+
+```{r events, echo=FALSE}
+events_a <- read.csv("../2021/March 1-15/Events.csv",  stringsAsFactors = FALSE)
+events_b <- read.csv("../2021/March 16-31/Events.csv",  stringsAsFactors = FALSE)
+events_c <- read.csv("../2021/June 1-15/Events.csv",  stringsAsFactors = FALSE)
+events_d <- read.csv("../2021/June 16-30/Events.csv",  stringsAsFactors = FALSE)
+events_e <- read.csv("../2021/July 1-15/Events.csv",  stringsAsFactors = FALSE)
+events_f <- read.csv("../2021/July 16-31/Events.csv",  stringsAsFactors = FALSE)
+events_g <- read.csv("../2021/August 1-15/Events.csv",  stringsAsFactors = FALSE)
+events_h <- read.csv("../2021/August 16-31/Events.csv",  stringsAsFactors = FALSE)
+
+time_periods<- c("1. May 01-15", "2. May 16-31" , "3. June 01-15", "4. June 16-30", "5. July 01-15", "6. July 15-31", "7. August 01-15", "8. August 15-31")
+```
+
+
+```{r events 2, echo=FALSE}
+
+# get the list of dataframes 
+df_list <- mget(ls(pattern = "^events_"))
+# subset the dataframes
+events <- lapply(seq_along(df_list), function(i){
+  dftmp <- df_list[[i]]
+  dfname <- names(df_list)[i]
+  enter <- subset(dftmp, Event.Action =="enter_view"& Event.Category!="documentation",)
+  # make sure the counts are numeric
+  enter$Total.Events<- as.numeric(enter$Total.Events)
+  # group the files counts with same name 
+  enter<- enter %>% group_by(Event.Category) %>% summarize(Total.Events = sum(Total.Events))
+  
+  cbind.data.frame(dataframe = dfname, enter)
+})
+# combine all
+events <- do.call(rbind, events)
+# go from long to wide format
+events_w <- spread(events, Event.Category, Total.Events)
+
+# add the time period 
+row.names(events_w) <- time_periods
+events_w2 <- data.frame("Time_Period"= row.names(events_w), events_w, row.names = NULL)
+
+
+
+```
+
+**Table 2.** ICE Tools Enteries
+```{r events table a, echo=FALSE}
+ 
+
+ft<- flextable(events_w2[,-2]) %>%
+  theme_zebra() 
+
+ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+**Figure for Table 2.** ICE Tools Entries Comparing Three Time Periods.
+
+
+```{r events graph a, fig.height = 10, fig.width = 10,echo=FALSE}
+ 
+eve <- melt(events_w2[,-2], id.vars = "Time_Period")
+eve$value <- as.numeric(eve$value)
+
+
+ggplot(eve, aes(x=variable, y=value, fill=Time_Period)) + 
+  geom_bar(stat = "identity", position = "dodge") +
+  coord_flip() + 
+  guides(fill = guide_legend())+
+          scale_fill_viridis_d(breaks = rev, direction = -1)
+
+```
+

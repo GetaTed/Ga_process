@@ -1,0 +1,304 @@
+---
+title: "Drops and bounces"
+output: word_document
+date: "2024-07-10"
+---
+
+```{r setup1, include=FALSE}
+library(dplyr)
+library(tidyverse)
+library(reshape2)
+library(ggplot2)
+library(plotly)
+library(RColorBrewer)
+library(openxlsx)
+library(knitr)
+library(magrittr)
+library(flextable)
+
+rm(list = ls())
+```
+
+
+```{r files, include=FALSE}
+
+#Tag_tree <- read.xlsx("Mapping_file_070324.xlsx", sheet = 1)
+#Tag_tree <- data.frame(Tag_tree, stringsAsFactors = F)
+
+# set the directory to where you have your files saved
+#setwd("../2022/May 1-15/")
+
+
+#events<- read.csv("Events_070124.csv", stringsAsFactors = FALSE)
+#visits <- read.csv("Visits_070124_detail.csv", stringsAsFactors = FALSE)
+#Geography <- read.csv("Geography_070124_detail_2.csv", stringsAsFactors = FALSE)
+#browser <- read.csv("Browser_070124_detail2.csv")
+#events <- read.csv("Events_070124_detail.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_vs_BounceRate_070824.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_vs_BounceRate_Feb-June.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_vs_BounceRate_Apr-June.csv", stringsAsFactors = FALSE)
+
+
+drop1<-read.csv("Event_category_dropRate_June.csv", stringsAsFactors = FALSE)
+drop2<-read.csv("Event_category_dropRate_April-June.csv", stringsAsFactors = FALSE)
+drop3<-read.csv("Event_category_dropRate_Jnuary-June.csv", stringsAsFactors = FALSE)
+
+
+Actions<-read.csv("Event_Action_June.csv", stringsAsFactors = FALSE)
+Actions2<-read.csv("Event_Action_April1-June30.csv", stringsAsFactors = FALSE)
+Actions3<-read.csv("Event_Action_Jan-June30.csv", stringsAsFactors = FALSE)
+
+
+```
+
+
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+**Table 1.** Relationship between Event actions and bounce rate
+```{r Event_Actions1,echo=FALSE }
+Actions$"Bounce.rate"<-round(Actions$"Bounce.rate", digits=3)
+ft2<- flextable(Actions) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+**Figure for Table 1.** 
+
+```{r Event Actions1 fig, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(Actions$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = Actions, aes(x =`Event.Category` , y= `Bounce.rate`, fill = `Event.Action`))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+**Table 2.** Relationship between Event actions and bounce rate
+```{r Event_Actions2,echo=FALSE }
+Actions2$"Bounce.rate"<-round(Actions2$"Bounce.rate", digits=3)
+ft2<- flextable(Actions2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+
+**Figure for Table 2.** 
+
+```{r Event Actions2 fig, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(Actions2$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = Actions2, aes(x =`Event.Category` , y= `Bounce.rate`, fill = `Event.Action`))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+
+
+
+
+**Table 3.** Relationship between Event actions and bounce rate
+```{r Event_Actions3,echo=FALSE }
+Actions3$"Bounce.rate"<-round(Actions3$"Bounce.rate", digits=3)
+ft2<- flextable(Actions3) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+
+**Figure for Table 3.** 
+
+```{r Event Actions fig3, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(Actions3$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = Actions3, aes(x =`Event.Category` , y= `Bounce.rate`, fill = `Event.Action`))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+**Table 4.** Relationship between Event actions and bounce rate
+```{r drop1,echo=FALSE }
+drop1$"Bounce.rate"<-round(drop1$"Bounce.rate", digits=3)
+ft2<- flextable(drop1) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+**Figure for Table 4.** 
+
+```{r drop graph 1, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(drop1$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = drop1, aes(x =`Event.Category` , y= `Bounce.rate`,fill = "blue"))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+**Table 5.** Relationship between Event actions and bounce rate
+```{r drop2,echo=FALSE }
+drop2$"Bounce.rate"<-round(drop2$"Bounce.rate", digits=3)
+ft2<- flextable(drop2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+
+
+
+**Figure for Table 5.** 
+
+```{r drop2 graph, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(drop2$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = drop2, aes(x =`Event.Category` , y= `Bounce.rate`, fill = "blue"))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+
+
+
+
+
+
+**Table 6.** Relationship between Event actions and bounce rate
+```{r drop3,echo=FALSE }
+drop3$"Bounce.rate"<-round(drop3$"Bounce.rate", digits=3)
+ft2<- flextable(drop3) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+**Figure for Table 6.** 
+
+```{r drop 3 graph, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(drop3$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = drop3, aes(x =`Event.Category` , y= `Bounce.rate`, fill = "blue"))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+
+
+
+

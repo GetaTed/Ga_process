@@ -1,0 +1,2146 @@
+---
+title: "ICE Website Detailed Report – yearly "
+date: "11 July 2023 – 12 Auguest 2024"
+output:
+  word_document:
+    toc: yes
+  html_document:
+    df_print: paged
+    toc: yes
+always_allow_html: yes
+
+---
+```{r setup1, include=FALSE}
+library(dplyr)
+library(tidyverse)
+library(reshape2)
+library(ggplot2)
+library(plotly)
+library(RColorBrewer)
+library(openxlsx)
+library(knitr)
+library(magrittr)
+library(flextable)
+
+rm(list = ls())
+```
+
+
+```{r setup, include=FALSE}
+
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+```
+
+
+# ICE Analytics
+This is a compiled report of **sampled data** from the Google Analytics for ICE Production (public) site. Values from the Test site have been removed.
+
+
+* **Terms and definitions:**
+
+  * **Users (visitor):** Number of unique users that visited the page; and initiated at least one session during the date range. 
+
+  * **New Users:** Number of first-time users during the selected date range. 
+
+  * **Pageviews:** Number of times a page was viewed. Example: a single user loading a page five times in a session will generate five pageviews. If a user returns to a page from a subsequent page using the browser’s back arrow, this will count as two views on the first page.
+
+  * **Unique Pageviews:** Number of sessions during which a page was viewed at least once. There can only be one unique pageview per page per session. Example: a single user loading a specific page five times will only generate one unique page view of the page per session.
+
+  * **Bounce rate:** The percent of visits where a user leaves the website without viewing anything other than the landing page. Depending on the page, we would want this to be high (text pages) or lower (tools pages).
+
+  * **Avg Time on Page:** Average time (in seconds) a user interacts with the page. If the user leaves the site after viewing one page only (recorded as a "bounce") no time is recorded. Google can’t measure time on the page if it’s the last page visited.
+
+
+```{r files, include=FALSE}
+
+Tag_tree <- read.xlsx("Mapping_file_070324.xlsx", sheet = 1)
+Tag_tree <- data.frame(Tag_tree, stringsAsFactors = F)
+
+# set the directory to where you have your files saved
+#setwd("../2022/May 1-15/")
+
+
+# #events<- read.csv("Events_070124.csv", stringsAsFactors = FALSE)
+# visits <- read.csv("Visits_070124_detail.csv", stringsAsFactors = FALSE)
+# Geography <- read.csv("Geography_070124_detail_2.csv", stringsAsFactors = FALSE)
+# browser <- read.csv("Browser_070124_detail2.csv")
+# events <- read.csv("Events_070124_detail.csv", stringsAsFactors = FALSE)
+# #Actions<-read.csv("Event_Action_vs_BounceRate_070824.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_vs_BounceRate_Feb-June.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_vs_BounceRate_Apr-June.csv", stringsAsFactors = FALSE)
+
+
+#visits <- read.csv("Visits_January2024_2.csv", stringsAsFactors = FALSE)
+
+visits <- read.csv("Visits_March2024_2.csv", stringsAsFactors = FALSE)
+visits<- visits[c("Page.location","Page.title","Total.users","New.users","Views","Views.per.user","Bounce.rate","Average.engagement.time.per.session" )]
+Geography <- read.csv("Geography_jul112023-Auguest122024_2.csv", stringsAsFactors = FALSE)
+browser <- read.csv("Browsers_jul112023-Auguest122024_2.csv")
+events <- read.csv("Events_jul112023-Auguest122024_2.csv", stringsAsFactors = FALSE)
+Actions<-read.csv("Events_Actions_jul112023_Auguest122024_2.csv", stringsAsFactors = FALSE)
+
+visits2 <-read.csv("Weekly total users_JulAug2.csv")
+
+
+
+
+
+
+# visits <- read.csv("Visits_jul24_2.csv", stringsAsFactors = FALSE)
+# Geography <- read.csv("Geography_jul24_detailed_2.csv", stringsAsFactors = FALSE)
+# browser <- read.csv("Browser_jul24_2.csv")
+# events <- read.csv("Events_jul24_2.csv", stringsAsFactors = FALSE)
+# 
+# Actions<-read.csv("Event_Actions_july24_2.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_Jan-June30.csv", stringsAsFactors = FALSE)
+#Actions<-read.csv("Event_Action_April1-June30.csv", stringsAsFactors = FALSE)
+
+```
+
+
+```{r events, include=FALSE }
+
+events <- subset(events, events$Event.Label!="FALSE")
+events <- subset(events, events$Event.Label!="")
+# get the unique event categories 
+Event_category <- unique(events$Event.Category)
+
+#create a list of lists based on each event category
+Report <- list()
+for ( i in 1:length(Event_category)){
+  
+  Report[[i]]<- subset(events, Event.Category==Event_category[i])
+}
+# change the list names
+names(Report) <- Event_category
+# unlist the list to multiple dataframes
+
+
+list2env(Report, .GlobalEnv)
+```
+
+## Overall Site Visits
+Overall metrics reports visits to the site, followed by visits to specific tabs within a page. 
+
+```{r visits, echo=FALSE}
+# make sure all the numbers are coming from the production site
+visits_production <- visits %>% filter(!str_detect(tolower(Page.location), "test"))
+visits_production <- visits_production %>% filter(!str_detect(tolower(Page.location), "dev"))
+visits_production <- visits_production %>% filter(!str_detect(tolower(Page.location), "dv"))
+
+# visits_production$Bounce.Rate <- visits_production$Bounce.Rate*100 
+
+visits_production$"Average.engagement.time.per.session" <- 
+visits_production$"Average.engagement.time.per.session" <- round(visits_production$"Average.engagement.time.per.session" , 0)
+#visits_production
+
+
+colnames(visits_production)<- c("Page","Page.path",	"Users",	"New Users",	"Pageviews",	"Unique Pageviews",	"Bounce Rate (%)",	"Avg. Time on Page (s)")
+# clean up and remove the extra terms and lines
+#visits_production$Page<- gsub("ice.ntp.niehs.nih.gov/", "", visits_production$Page)
+# if more unfamiliar terms are appearing in the download file change them here
+#
+
+phrases_to_fix_v <- c(
+  "index.html#!search" = "Search",
+  "updates&section=news" = "News",
+  "index.html" = "Home Page",
+  "search" = "Search",
+  "tools" = "Tools",
+  "datasetdescription" = "Data Sets",
+  "datasetdescription" = "Data Sets",
+  "Data Sets)." = "Data Sets",
+   "updates" = "Updates",
+  "about" = "About",
+  "userguides" = "User Guides",
+  "USERGUIDES" = "User Guides",
+  "/USERGUIDES" = "User Guides",
+  "chemicalquicklists" = "Chemical Quick Lists",
+  "ChemicalQuickLists" = "Chemical Quick Lists",
+  "index.php" = "Home Page",
+  "faq" = "FAQ",
+  "contactus" = "Contact ICE",
+  "pubandpres" = "Publications and Presentations",
+  "api" = "Rest API",
+  "icevideos" = "ICE Videos",
+  "ICEVIDEOS" = "ICE Videos",
+  "icevideos" = "ICE Videos",
+  "ICEVIDEOS" = "ICE Videos",
+  "troubleshooting" = "Troubleshooting",
+  "index.html#!refchemlist" = "Chemical Quick Lists",
+  "DATASETDESCRIPTION"="Data Sets",
+  "News?section=News" ="News",
+  "Tools?tool=pbpk" = "Tools"
+)
+
+columns_to_modify_v <- c("Page","Page.path")
+
+replace_phrases_v <- function(text, replacements) {
+  for (pattern in names(replacements)) {
+    text <- gsub(pattern, replacements[[pattern]], text)
+  }
+  return(text)
+}
+
+visits_production[columns_to_modify_v] <- lapply(visits_production[columns_to_modify_v], function(col) {
+  sapply(col, replace_phrases_v, replacements = phrases_to_fix_v)
+})
+
+#original site visits extracted data had a paranthesis at end causing a duplicate entry of datasets 
+visits_production$Page <- gsub("\\)$","", visits_production$Page)
+########################### check with cathy, offline-stub.html
+
+convert_to_seconds <- function(time_str) {
+  time_parts <- as.numeric(time_str)
+  seconds <- (time_parts[1]* 1)
+  return(seconds)
+}
+
+# Apply the function to the column
+
+visits_production$"Avg. Time on Page (s)" <- sapply(visits_production$"Avg. Time on Page (s)", convert_to_seconds)
+
+
+#visits_production$"Bounce.rate" <- visits$"Bounce.rate"
+
+# Drop column "Avg. Time on Page (s)"
+#visits_production <- visits_production[, !colnames(visits_production) %in% "Bounce Rate (%)"]
+
+#visits_production<-select(visits_production,-Bounce_Rate)
+
+#visits_production <- visits_production %>% drop_na()
+#visits_production<-visits_production[!is.na(visits_production$Page),]
+#visits_production <- visits_production[-(12),] 
+
+visits_production <- subset(visits_production, !(Page %in% c("hudson")))
+visits_production <- subset(visits_production, !(Page %in% c("dsid_database")))
+visits_production <- subset(visits_production, !(Page %in% c("logon.htm")))
+visits_production <- subset(visits_production, !(Page %in% c("offline-stub.html")))
+
+visits_production <- visits_production %>% mutate(Page.path = gsub("/$", "Home Page", Page.path))
+
+visits_production$Page.path<- gsub("/", "", visits_production$Page.path)
+
+#visits_production2 <- visits_production[,-1]
+visits_production2 <- visits_production
+visits_production2$"Bounce Rate (%)" <- round(visits_production$"Bounce Rate (%)", digits = 2)
+visits_production2$"Unique Pageviews" <- round(visits_production$"Unique Pageviews", digits = 0)
+
+
+visits_production2 <- visits_production2 %>%
+  group_by(Page) %>%
+  summarize(across(where(is.numeric), sum))
+
+
+# visits_production2$"Bounce Rate (%)" <- round(visits_production$"Bounce Rate (%)", digits = 2)
+# visits_production2$"Unique Pageviews" <- round(visits_production$"Unique Pageviews", digits = 0)
+
+
+```
+
+
+**Table 1.** Production Site Metrics
+```{r visits_table, echo=FALSE}
+
+visits_production2 <- visits_production2 %>%
+  mutate(Page2 = if_else(
+    str_detect(Page, "https://ice.ntp.niehs.nih.gov/$"),
+    "Home",
+    str_extract(Page, "(?<=https://ice.ntp.niehs.nih.gov/)[^?]*")
+  ))
+
+visits_production2$Page2<- gsub("tool=curvesurfer", "Tools", visits_production2$Page2)  
+visits_production2$Page2<- gsub("#!Help Contents", "User Guides", visits_production2$Page2) 
+
+visits_production2$Page2<- gsub("news", "News", visits_production2$Page2) 
+
+
+# Reorder columns to place the new column at the beginning
+visits_production2 <- visits_production2 %>%
+  select(Page2, everything())
+
+
+visits_production2 = subset(visits_production2, select = -c(Page) )
+
+# visits_production2<- visits_production2 %>% group_by(Page) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+visits_production2 <- visits_production2 %>%
+  group_by(Page2) %>%
+  summarise(across(where(is.numeric), sum, .names = "{col}"))
+
+visits_production2<- visits_production2 %>% filter(!(Page2 %in% c("robots.txt", "sitemap.xml", "hudson")))
+
+
+
+visits_production2 <- subset(visits_production2, !(Page2 %in% c("offline-stub.html","w_5n6wlpcvxr.html")))
+
+visits_production2 <-visits_production2[order(visits_production2$Users,decreasing = TRUE),]
+
+ft <- flextable(visits_production2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() %>%
+  footnote( i = 1, j = 1, ref_symbols = "*",
+            value = as_paragraph("Entries where ICE Homepage was presented instead of 404 Page Not found error"), part = "header")
+#ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+
+```{r, echo=FALSE , fig.height = 8, fig.width = 16 }
+
+library(ggplot2)
+library(dplyr)
+library(tidyr)
+
+# Function to convert a column to a factor and plot a stacked bar plot for the rest
+plot_stacked_bar <- function(df, column_to_factor) {
+  # Convert the specified column to a factor
+  df <- df %>%
+    mutate(across(all_of(column_to_factor), as.factor))
+ 
+  df<- df[,!names(df) %in% "Total_Sum"]
+  # Remove the column that was converted to factor from the dataframe for plotting
+  df_for_plot <- df %>% select(-all_of(column_to_factor))
+  
+  # Reshape the data frame from wide to long format for plotting
+  df_long <- df %>%
+    pivot_longer(cols = -all_of(column_to_factor), names_to = "Channels", values_to = "Direct")
+  
+  # Plot a stacked bar plot
+  ggplot(df_long, aes_string(x = column_to_factor, y = "Direct", fill = "Channels")) +
+    geom_bar(stat = "identity") +
+    labs(x = column_to_factor, y = "Users", title = "Weekly Total Users, 11 July 2023 - 26 August 2024") +
+    theme_minimal()
+}
+
+# Example usage
+plot_stacked_bar(visits2, "Nth_week")
+
+
+
+
+```
+
+```{r, echo=FALSE}
+df_sales <- visits_production2 %>%
+  mutate(
+    total_sum = sum(Users),
+    fraction = Users / total_sum,
+    ymax = cumsum(fraction),
+    ymin = c(0, head(ymax, n = -1)),
+    label_position = (ymax + ymin) / 2
+  )
+
+# Create the plot for Sales
+ggplot(df_sales, aes(ymax = ymax, ymin = ymin, xmax = 4, xmin = 3, fill = Page2)) +
+  geom_rect() +
+  coord_polar(theta = "y") +
+  xlim(c(2, 4)) +
+  # Add total sum label in the center
+  annotate("text", x = 2.0, y = 0.25, label = paste("Users:", sum(df_sales$Users)), size = 5, fontface = "bold") +
+  # Add labels for each sector
+  geom_text(aes(x = 3.5, y = label_position, label = paste0(Page2, "\n(", Users, ")")),
+            size = 3, color = "white",
+            nudge_x = ifelse(df_sales$fraction < 0.1, 0.7, 0), # Adjust the positioning based on the size of the sector
+            check_overlap = TRUE)
+
+
+
+```
+
+
+
+
+## Page Visits 
+The table shows the number of visits per subsection (Sub. Page) of top pages (Page Title) on ICE. For Chemical Quick lists and Data Sets note that the first section of the page is "ICE Chemical Quick Lists" and “Data Sets”, respectively, from which users are able to scroll down to other pages within the category. 
+
+```{r Page_visits, echo=FALSE}
+# get the metrics for the individual pages
+
+
+#Page_Visits <- documentation[, c(1,5,6)]
+
+Page_Visits <- documentation[, c("Page.title","Event.Label","Event.count") ]
+colnames(Page_Visits) <- c("Page Title", "Sub-pages", "Total Views")
+#######################################################
+# # in case there are terms with special characters (these sometimes will appear)
+#Page_Visits$`Page Title`<-gsub("綜合化學環境（ICE）","Non-English_Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-gsub("統合化学環境","統合化学環境 (ICE)", Page_Visits$`Page Title`)
+
+# Page_Visits$`Page Title`<-gsub("소식","Non-English_News", Page_Visits$`Page Title`)
+# Page_Visits$`Page Title`<-gsub("データセット","Non-English_ICE Data Sets", Page_Visits$`Page Title`)
+# Page_Visits$`Page Title`<-gsub("ICE 數據集","Non-English_ICE Data Sets", Page_Visits$`Page Title`)
+
+
+#Page_Visits$`Page Title`<-gsub("冰","ICE Data Sets", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title` <- gsub("ICEå¸®åŠ©", "ICE Help", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("О ДВС", "About ICE", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("아이스 도움말", "ICE Help", Page_Visits$`Page Title`)
+
+
+
+#Page_Visits$`Page Title`<-gsub("ICEæ•°æ®é›†","ICE Data Sets", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-gsub("ICEæ•°æ®é›†","About ICE", Page_Visits$`Page Title`)
+#$`Page Title`<-gsub("ã‚¢ãƒƒãƒ—ãƒ‡ãƒ¼ãƒˆã¨ãƒ‹ãƒ¥ãƒ¼ã‚¹","Updates and News", Page_Visits$`Page Title`)
+
+Page_Visits$`Page Title`<-sub("- https://ice.ntp.niehs.nih.gov/", "", Page_Visits$`Page Title`)
+
+Page_Visits$`Page Title`<-gsub("出版物とプレゼンテーション","出版物とプレゼンテーション (Publications and presentations)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`<-gsub("ニュース","ニュース (News)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`<-gsub("ICE 데이터 세트","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+
+Page_Visits$`Page Title`<-gsub("ICE ヘルプ","ICE Help", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`<-gsub("ICE 搜尋","ICE Search", Page_Visits$`Page Title`)
+
+
+#Page_Visits$`Page Title`<-gsub("綜合化學環境 +","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-gsub("綜合化學環境（ICE) ","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+#Page_Visits$`Page Title`<-sub("- https://ice.ntp.niehs.nih.gov/", "", Page_Visits$`Page Title`)
+
+
+Page_Visits$`Page Title` <- gsub("綜合化學環境\\s*.*", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("冰", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("ICE数据集 --- ICE Data Sets", "ICE Data Sets", Page_Visits$`Page Title`)
+
+
+Page_Visits$`Page Title` <- gsub("ICEDataSets", "ICE Dat Sets", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("ICEHelp", "ICE Help", Page_Visits$`Page Title`)
+Page_Visits$`Page Title`  <- gsub("ICE Dat Sets", "ICE Data Sets", Page_Visits$`Page Title` )
+
+
+
+#Page_Visits$`Page Title` <- gsub("[^[:graph:][:alnum:][:space:]]+", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+
+
+#Page_Visits$`Page Title`<-gsub("ICE 데이터 세트 (Data Sets) ","Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+
+#ICE 데이터 세트 (Data Sets)
+
+Page_Visits$`Page Title` <- gsub("综合化学环境 （ICE）", "Integrated Chemical Environment (ICE)", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("数据集", " Data Sets", Page_Visits$`Page Title`)
+Page_Visits$`Page Title` <- gsub("帮助", " Help", Page_Visits$`Page Title`)
+
+Page_Visits$"Sub-pages" <- gsub("CurveSurferHelpVideos", "Curve Surfer Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("ExposurePredictions", "Exposure Predictions", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("ICEHelpVideos", "ICE Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("IVIVEHelpVideos", "IVIVE Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("PBPKHelpVideos", "PBPK Help Videos", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("DataSets", "Data Sets", Page_Visits$"Sub-pages")
+
+
+
+Page_Visits$"Sub-pages" <- gsub("ReleaseNotes", "Release Notes", Page_Visits$"Sub-pages")
+Page_Visits$"Sub-pages" <- gsub("AboutICE", "About ICE", Page_Visits$"Sub-pages")
+
+Page_Visits$"Sub-pages" <- gsub("SearchHelpVideos", "Search Help Videos", Page_Visits$"Sub-pages")
+Page_Visits$"Page Title" <- gsub("IntegratedChemicalEnvironment\\(ICE\\)", "Integrated Chemical Environment (ICE)", Page_Visits$"Page Title")
+
+# make sure the counts are numeric
+Page_Visits$`Total Views`<- as.numeric(Page_Visits$`Total Views`)
+# group the files counts with same name
+Page_Visits<- Page_Visits %>% group_by(`Page Title`, `Sub-pages`) %>% summarize(`Total Views` = sum(`Total Views`))
+Page_Visits <- Page_Visits[complete.cases(Page_Visits$"Total Views"), ]
+```
+**Table 2.** Total Page Visits 
+```{r page, echo=FALSE}
+ Page_Visits <-Page_Visits[order(Page_Visits$`Page Title`,decreasing = FALSE),]
+ft<- flextable(Page_Visits) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+  # footnote( i = 1, j = 1, ref_symbols = "*",
+  #       value = as_paragraph("The special characters are resulted from how the sites CMS (content management system) is rendering and returning the page visit. ICE developers were notified. "), part = "header") %>%
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+```
+
+
+
+**Figure for Table 2.** The illustration of the number of page views across the different top-level pages (Page Title) and their subsections (Sub. Page). For visualization purpose, home page visits is not included in the figure (see Table 2)
+
+
+<!-- ```{r Page_graph, echo=FALSE , fig.height = 8, fig.width = 16} -->
+
+<!-- colourCount = length(unique(Page_Visits$`Sub-pages`)) -->
+<!-- width_scale <- 12 -->
+<!-- ggplot(data = Page_Visits, aes(x =`Page Title` , y = `Total Views`, fill = `Sub-pages`)) + -->
+<!--   geom_bar(stat = "identity")+ labs(title = "ICE Page Views") + coord_flip()+ -->
+<!--   #theme(legend.key=element_blank(),legend.position="bottom")+ -->
+<!--   theme(legend.text=ggplot2::element_text(size=width_scale), -->
+<!--                    legend.box.margin = margin(6, 6, 6, 6), -->
+<!--                    legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"), -->
+<!--                    legend.position="bottom", -->
+<!--                    legend.key.size = grid::unit(width_scale/50, "inch"), -->
+<!--                    legend.key.width = grid::unit(width_scale/50, "inch"))+ -->
+<!--   scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) -->
+
+<!-- ``` -->
+
+
+```{r Page_graph2, echo=FALSE , fig.height = 8, fig.width = 16}
+
+colourCount = length(unique(Page_Visits$`Sub-pages`))
+width_scale <- 12
+Page_Visits2<- subset(Page_Visits, Page_Visits$`Page Title`!="Integrated Chemical Environment (ICE)")
+
+ggplot(data = Page_Visits2, aes(x =`Page Title` , y = `Total Views`, fill = `Sub-pages`))+
+  geom_bar(stat = "identity")+ labs(title = "ICE Page Views") + coord_flip()+
+  #theme(legend.key=element_blank(),legend.position="bottom")+
+  theme(legend.text=ggplot2::element_text(size=width_scale),
+                   legend.box.margin = margin(6, 6, 6, 6),
+                   legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+                   legend.position="bottom",
+                   legend.key.size = grid::unit(width_scale/50, "inch"),
+                   legend.key.width = grid::unit(width_scale/50, "inch"))+
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+```
+
+
+## Visitors Demographics 
+The number of unique visitors to the website. Each visitor is only counted once, regardless of how many times they visited the website. Therefore, the total for this section represents the total number of unique visitors. For more detailed on the demographics please visit Appendix A. 
+
+```{r geographu_count, echo=FALSE}
+#sub <- Geography[, -2]
+sub <- Geography[, names(Geography)[!names(Geography) == "Region"]]
+# make sure the counts are numeric
+sub$Users <- as.numeric(sub$"Total.users")
+sub$New.Users <- as.numeric(sub$"New.users" )
+sub$Unique.Pageviews <- as.numeric(sub$"Views.per.user")
+
+sub$Unique.Pageviews <-round(sub$Unique.Pageviews, digits= 0)
+# group the files counts with same name 
+sub_new <- sub %>%  group_by(Country) %>% 
+          summarise(Users = sum(Users),
+                    New.Users = sum(New.Users),
+                    Unique.Pageviews = sum(Unique.Pageviews))
+
+sub_new <- sub_new[order(-sub_new$Users),]
+
+```
+
+
+
+**Table 3.** ICE Visitors by Country 
+```{r geography, echo=FALSE}
+ 
+sub_new<-sub_new[order(sub_new$Users,decreasing=TRUE),]
+ft <- flextable(sub_new) %>%
+    set_table_properties(layout = "autofit") %>%
+    theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+```
+
+```{r, echo=FALSE}
+library(ggplot2)
+library(dplyr)
+
+# Compute the total sum of the Users column
+total_sum <- sum(sub_new$Users)
+
+# Compute the fraction of each segment
+sub_new$fraction <- sub_new$Users / total_sum
+
+# Compute the cumulative percentages (top of each rectangle)
+sub_new$ymax <- cumsum(sub_new$fraction)
+
+# Compute the bottom of each rectangle
+sub_new$ymin <- c(0, head(sub_new$ymax, n=-1))
+
+# Compute the positions for labels
+sub_new$label_position <- (sub_new$ymax + sub_new$ymin) / 2
+
+# Make the plot
+ggplot(sub_new, aes(ymax=ymax, ymin=ymin, xmax=4, xmin=3, fill=Country)) +
+  geom_rect() +
+  coord_polar(theta="y") +
+  xlim(c(2, 4)) +
+  # Add total sum label in the center
+  annotate("text", x = 2.0, y = 0.5, label = paste("Users:", total_sum), size = 5, fontface = "bold") +
+  # Add labels for each sector
+  geom_text(aes(x = 3.5, y = label_position, label = paste0(Country, "\n(", Users, ")")),
+            size = 3, color = "white",
+            nudge_x = ifelse(sub$fraction < 0.1, 0.7, 0), # Adjust the positioning based on the size of the sector
+            check_overlap = TRUE)
+
+```
+
+
+
+
+
+```{r, echo=FALSE}
+library(ggplot2)
+library(viridis)
+library(countrycode)
+library(dplyr)
+library(scales)
+
+plot_circles_on_world_map <- function(df, country_col, value_col) {
+  world_map <- map_data("world")
+  df$country_recode <- countrycode(df[[country_col]], 
+                                   origin = "country.name", 
+                                   destination = "country.name")
+  df <- subset(df, df$Region != "North Carolina")
+  
+  df_summary <- df %>%
+    group_by(country_recode) %>%
+    summarize(value = sum(get(value_col)), .groups = 'drop') %>%
+    rename(country = country_recode)
+  
+  df_summary$country <- recode(df_summary$country,
+                               "United States" = "USA",
+                               "United Kingdom" = "UK")
+  
+  world_map_data <- world_map %>%
+    left_join(df_summary, by = c("region" = "country"))
+  
+  # Define breaks for the color scale
+  breaks <- c(1, 10, 100, 1000, 10000)
+  
+  ggplot(data = world_map_data, aes(x = long, y = lat, group = group, fill = value)) +
+    geom_polygon(color = "white") +
+    scale_fill_viridis_c(
+      name = value_col,
+      option = "plasma",
+      trans = "log",    # Apply logarithmic transformation
+      breaks = breaks,  # Define breaks on the real value scale
+      labels = breaks,  # Label with real values
+      na.value = "lightgray"
+    ) +
+    theme_minimal() +
+    labs(title = paste("Users by Country"),
+         x = "Longitude",
+         y = "Latitude") +
+    theme(legend.position = "right")
+}
+
+# Example usage:
+plot_circles_on_world_map(Geography, "Country", "Total.users")
+
+
+
+
+
+
+
+```
+
+# ICE Downloads
+The number of files downloaded. These files include the data sets, chemical quick lists Moe of Action (MOA), and user guides. All the chemical quick lists are downloaded as Excel files. The data sets all downloaded as Excel files except the Tox21 data from invitrodb, which is downloaded as a .ZIP file. All downloadable user guides are in PDF format. 
+
+
+```{r downloads, include=FALSE}
+# get all the download files
+dd<- mget(ls(pattern = "*ownload")) %>% bind_rows()
+# separate the download sources
+dd$Source <- str_extract(dd$Event.Label, "casreferencelist|DataonICE|UserGuides|dynamic|MOA|TemplateAssayFileForIVIVE|invivo_overlay|InVivoData_overlay|InVitroData_Assays|meeting|REST%20API")
+
+# rename them to proper names and remove the extra text from them
+dd$Source <- gsub("casreferencelist", "Chemical Quick Lists", dd$Source)
+dd$Source <- gsub("meeting", "Publications And Presentations", dd$Source)
+dd$Source <- gsub("DataonICE", "Data Sets", dd$Source)
+dd$Source <- gsub ("dynamic", "Results Download", dd$Source)
+dd$Source <- gsub ("invivo_overlay", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("TemplateAssayFileForIVIVE", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("Template_InVitroData_Assays", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("Template_InVivoData_overlay", "IVIVE Template", dd$Source)
+dd$Source <- gsub ("REST%20API", "REST API", dd$Source)
+dd$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/casreferencelists/", "", dd$Event.Label)
+dd$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/DataonICE/", "", dd$Event.Label)
+#dd$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/UserGuides/", "UserGuides", dd$Event.Label)
+dd$Event.Label <- gsub(".*/","",dd$Event.Label)
+dd$Event.Label<- gsub("%20", " ", dd$Event.Label)
+#dd$Page.Title <- gsub("ICEæœç´¢", "ICE Search", dd$Page.Title)
+#dd$Page.Title <- gsub("ICEåŒ–å�¦å¿«é€Ÿæ¸…å•", "ICE Chemical Quick Lists", dd$Page.Title)
+```
+
+```{r, echo=FALSE}
+# remove the extra info from the file names
+dd2 <- as.data.frame(sapply(dd, function(x) gsub("2022.*.xlsx", ".xlsx", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2022.*.txt", ".txt", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2022.*.pdf", ".pdf", x )))
+
+dd2 <- as.data.frame(sapply(dd, function(x) gsub("2023.*.xlsx", ".xlsx", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2023.*.txt", ".txt", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2023.*.pdf", ".pdf", x )))
+
+dd2 <- as.data.frame(sapply(dd, function(x) gsub("2024.*.xlsx", ".xlsx", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2024.*.txt", ".txt", x )))
+dd2 <- as.data.frame(sapply(dd2, function(x) gsub("2024.*.pdf", ".pdf", x )))
+
+colnames(dd2)<- c("Page_Title","Page","Event_Category","Event_Action", "File_Name", "Number_of_Downloads" , "Source")
+# in case there are terms with special characters (these sometimes will appear)
+dd2$Page_Title<- gsub("아이스 도구", "ICE Tools", dd2$Page_Title)
+dd2$Page_Title<- gsub("データセット", "ICE Data Sets", dd2$Page_Title)
+# 
+#dd2$File_Name<- gsub("EPA_Active_Ingredients.xlsx", "EPA Pesticide Active Ingredients.xlsx", dd2$File_Name)
+#dd2$File_Name<- gsub("Geneo", "Geno", dd2$File_Name)
+
+
+# make sure the counts are numeric
+dd2$Number_of_Downloads<- as.numeric(dd2$Number_of_Download)
+
+dd2 <- dd2[!is.na(dd2$Source),]
+
+```
+
+```{r datasets_table2, echo=FALSE}
+#these six-pack assays were tagged to results download by mistake
+dd3<- dd2 %>% group_by(Page_Title, Source, File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+dd3$Source[dd3$File_Name=="Acute+Dermal+Toxicity.xlsx"]<-"Data Sets"
+dd3$Source[dd3$File_Name=="Acute+Inhalation+Toxicity.xlsx"]<-"Data Sets"
+dd3$Source[dd3$File_Name=="Acute+Oral+Toxicity.xlsx"]<-"Data Sets"
+dd3$Source[dd3$File_Name=="Eye+Irritation.xlsx"]<-"Data Sets"
+dd3$Source[dd3$File_Name=="Skin+Irritation.xlsx"]<-"Data Sets"
+dd3$Source[dd3$File_Name=="Skin+Sensitization.xlsx"]<-"Data Sets"
+
+
+
+
+# group the files counts with same name 
+#dd3<- dd2 %>% group_by(Page_Title, Source, File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+```
+
+
+```{r source, include=FALSE}
+# make sure no duplicates are getting called
+source<- unique(dd3$Source)
+# create a list of all
+download_source <- list()
+for ( i in 1:length(source)){
+  
+  download_source[[i]]<- subset(dd3, Source==source[i])
+  
+}
+# change the list names
+names(download_source) <- source
+# unlist the list to multiple dataframes
+list2env(download_source, .GlobalEnv)
+
+```
+
+## Data Sets 
+Downloads of data sets from the Data Sets Description  page on the production site. 
+
+
+
+**Table 4.** Data Sets Downloads 
+```{r datasets_table, echo=FALSE}
+
+`Data Sets`$Page_Title <-"ICE Data Sets"
+#DS <- `Data Sets`[,-1:-2]
+DS <- `Data Sets`[, names(`Data Sets`)[!names(`Data Sets`) %in% c("Page_Title","Source")]]
+DS<- DS %>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+#DS$Toxicity_Endpoint <- as.character(Tag_tree$Assay_Top_Level[match(DS$File_Name, Tag_tree$Event.Label)])
+# 
+#DS<- DS %>% group_by(File_Name, Toxicity_Endpoint) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+DS<-DS[order(DS$Number_of_Downloads, decreasing=TRUE),]
+
+ft<- flextable(DS) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+ # footnote( i = 1, j = 1, ref_symbols = "*",
+#            value = as_paragraph("Six-pack assay data sets downloaded from Mixture Search page"), part = "header") %>%
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+```
+
+
+**Figure for Table 4.** 
+
+```{r Data_graph, fig.height = 6, fig.width = 10, echo=FALSE }
+colourCount <- length(unique(`Data Sets`$Page_Title))
+
+ggplot(data = `Data Sets`, aes(x = File_Name, y = Number_of_Downloads, fill = Page_Title)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Data Sets")+
+# scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+#theme(legend.position = "none") + 
+theme(plot.title = element_text(vjust = 3)) # space between title and plot
+```
+
+## Mode of Action (MOA)
+Downloads of lists of assays that map to the mode of action from the Data Sets Description page on the production site. 
+
+**Table 5.** Mode of Action Assay List Downloads
+```{r MOA_table, echo=FALSE}
+
+MOA<- MOA %>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+MOA<-MOA[order(MOA$Number_of_Downloads, decreasing=TRUE),]
+ft<- flextable(MOA[, names(MOA)[!names(MOA) %in% c("Source")]]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+```
+
+
+**Figure for Table 5.** 
+
+```{r MOA_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(MOA$File_Name))
+ggplot(data = MOA, aes(x = File_Name, y = Number_of_Downloads, fill = File_Name)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Mode of Action")+ 
+# scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) +
+theme(plot.title = element_text(vjust = 3)) # space between title and plot  
+# + theme(legend.position = "none")
+```
+
+<!-- **Figure for Table 5.**  -->
+
+<!-- ```{r MOA_graph, echo=FALSE, fig.height=6, fig.width=10} -->
+<!-- colourCount <- length(unique(MOA$File_Name)) -->
+<!-- ggplot(data = MOA, aes(x = File_Name, y = Number_of_Downloads, fill = Page_Title)) +  -->
+<!--   geom_bar(stat = "identity")+ coord_flip()+labs(title = "Mode of Action")+  -->
+<!-- # scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE)  -->
+<!-- scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) + -->
+<!-- theme(plot.title = element_text(vjust = 3)) # space between title and plot   -->
+<!-- # + theme(legend.position = "none") -->
+<!-- ``` -->
+
+## Chemical Quick Lists
+Downloads of Chemical Quick Lists  from either the Chemical Quick Lists description page or the "Select Chemicals" dialog in the Search or Tools interface. The (R) indicates that the Chemical Quick List is a reference list. Some list file names may appear similar to another list. This is due to the change of the quick lists name upon updates for the new release. 
+
+**Table 6.** Chemical Quick Lists Downloads
+```{r echo= FALSE}
+cql_1<-`Chemical Quick Lists`
+cql_1<- cql_1 %>% group_by(File_Name) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+cql_1<-cql_1[order(cql_1$Number_of_Downloads, decreasing=TRUE),]
+ft<- flextable(cql_1[, names(cql_1)[!names(cql_1) %in% c("Source")]]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+```
+
+<!-- **Table 6.** Chemical Quick Lists Downloads -->
+<!-- ```{r CCQL_table, echo=FALSE} -->
+<!-- cql_1<-`Chemical Quick Lists` -->
+
+
+<!-- cql_1$Page_Title<-gsub("内燃机工具","内燃机工具 (Internal combustion engine tools)", cql_1$`Page_Title`) -->
+<!-- cql_1$Page_Title<-gsub("化學品快速列表","化學品快速列表 (Chemical Quick List)", cql_1$`Page_Title`) -->
+
+<!-- cql_1<-cql_1[order(cql_1$Number_of_Downloads, decreasing=TRUE),] -->
+
+<!-- ft<- flextable(cql_1[, names(cql_1)[!names(`Chemical Quick Lists`) %in% "Source"]]) %>% -->
+<!--   set_table_properties(layout = "autofit") %>% -->
+<!--   theme_zebra() -->
+<!-- #  footnote( i = 1, j = 1, ref_symbols = "*", -->
+<!-- #           value = as_paragraph("ICE Tools, change in character due to language encoding"), part = "header") %>% -->
+
+<!--  #autofit(ft, add_w = 0, add_h = 0) -->
+<!-- ft -->
+
+<!-- ``` -->
+**Figure for Table 6.** "File Names" indicates which specific chemical quick list was downloaded; "Page Title" indicates what page the file was downloaded from.
+
+```{r CC, echo=FALSE, fig.height=6, fig.width=10}
+cql_1<-`Chemical Quick Lists`
+colourCount <- length(unique(cql_1$Page_Title))
+
+ggplot(data = cql_1, aes(x = factor(tolower(File_Name)), y = Number_of_Downloads, fill = Page_Title)) +
+  geom_bar(stat = "identity") + coord_flip() +
+  labs(title = "Chemical Quick Lists", x = "File_Name", y = "Number_of_Downloads") +  # Change x-axis and y-axis labels
+  theme(plot.title = element_text(vjust = 3)) +
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+
+```
+
+
+<!-- **Figure for Table 6.** "File Names" indicates which specific chemical quick list was downloaded; "Page Title" indicates what page the file was downloaded from. -->
+
+<!-- ```{r CC, echo=FALSE, fig.height=6, fig.width=10} -->
+<!-- colourCount <- length(unique(cql_1$Page_Title)) -->
+
+<!-- ggplot(data = cql_1, aes(x = File_Name, y = Number_of_Downloads, fill = Page_Title)) + -->
+<!--   #theme(axis.text.x = element_text(angle = 90, vjust = 0.5,hjust=1))+ -->
+<!--   geom_bar(stat = "identity") + coord_flip()+labs(title = "Chemical Quick Lists") + -->
+<!--   theme(plot.title = element_text(vjust = 3)) + # space between title and plot -->
+<!--   scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) -->
+
+
+<!-- ``` -->
+
+## User Guides
+Total number of PDF user guides downloaded. There were two user guides available for download, IVIVE and Chemical Characterization. In the current report, only the IVIVE user guide was downloaded from the production site.
+
+
+**Table 7.** User Guides Downloads
+```{r user_table, echo=FALSE}
+UserGuides<- subset(UserGuides, UserGuides$Page_Title!="Help Videos")
+
+UserGuides$Page_Title<- gsub("ICESearch", "ICE Search", UserGuides$Page_Title)
+UserGuides$Page_Title<- gsub("ICETools", "ICE Tools", UserGuides$Page_Title)
+
+UserGuides$Page_Title<- gsub("IntegratedChemicalEnvironment\\(ICE\\)", "Integrated Chemical Environment (ICE)", UserGuides$Page_Title)
+
+
+UserGuides2 <- UserGuides %>%
+  group_by(Page_Title, File_Name) %>%
+  summarize(
+    Number_of_Downloads = sum(Number_of_Downloads),
+    .groups = 'drop'  # This removes the grouping after summarization
+  )
+
+UserGuides2<-UserGuides2[order(UserGuides2$Number_of_Downloads, decreasing=TRUE),]
+
+ft<- flextable(UserGuides2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 0, add_h = 0)
+ft
+
+```
+
+
+**Figure for Table 7.** "File Name" indicates which user guide was downloaded; "Page Title" indicates what page the file was downloaded from.
+
+```{r echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(UserGuides$Page_Title))
+UserGuides2 <- head(UserGuides,-2)
+ggplot(data = UserGuides, aes(x = File_Name, y = Number_of_Downloads, fill = Page_Title)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "User Guides")+ 
+  # scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) 
+#+theme(legend.position = "none")
+
+```
+
+# ICE Help Videos
+This section reports on how many times the user interacted with ICE Help Videos on tools page or video library page.
+
+**Table 8.** ICE Help Videos
+```{r video_table, echo=FALSE}
+Help_videos <- subset(events, events$Page.title=="Help Videos" | events$Event.Action == "help_video_watched")
+#Help_videos$Event.Label<- gsub("https://ice.ntp.niehs.nih.gov/downloads/UserGuides/", "", Help_videos$Event.Label)
+# Help_videos$"Page.location"<- gsub("ice.ntp.niehs.nih.gov/index.html", "Home Page", Help_videos$"Page.location")
+# Help_videos$"Page.location"<- gsub("ice.ntp.niehs.nih.gov/userguides", "ICE User Guides", Help_videos$"Page.location")
+# Help_videos$"Page.location"<- gsub("ice.ntp.niehs.nih.gov/icevideos", "ICE Video Library", Help_videos$"Page.location")
+# Help_videos$"Page.location"<- gsub("ice.ntp.niehs.nih.gov/search", "Search", Help_videos$"Page.location")
+# Help_videos$"Page.location"<- gsub("ice.ntp.niehs.nih.gov/tools", "Tools", Help_videos$"Page.location")
+
+#Help_videos$"Page.location"<- gsub("https://ice.ntp.niehs.nih.gov/", "Home Page", Help_videos$"Page.location")
+Help_videos$"Page.location"<- gsub("https://ice.ntp.niehs.nih.gov/About", "About", Help_videos$"Page.location")
+Help_videos$"Page.location"<- gsub("https://ice.ntp.niehs.nih.gov/Tools", "Tools", Help_videos$"Page.location")
+Help_videos$"Page.location"<- gsub("https://ice.ntp.niehs.nih.gov/USERGUIDES", "ICE User Guides", Help_videos$"Page.location")
+Help_videos$"Page.location"<- gsub("https://ice.ntp.niehs.nih.gov/icevideos", "ICE Video Library", Help_videos$"Page.location")
+
+Help_videos$"Page.location"<- gsub("https://ice.ntp.niehs.nih.gov/ICEVIDEOS", "ICE Video Library", Help_videos$"Page.location")
+
+
+Help_videos$"Page.location" <- gsub("https://ice.ntp.niehs.nih.gov/([^/]+)", "\\1", Help_videos$"Page.location")  
+Help_videos$"Page.location" <- gsub("https://ice.ntp.niehs.nih.gov/", "Home Page", Help_videos$"Page.location") 
+
+Help_videos$"Page.location" <- gsub("ICEVIDEOS", "ICE VIDEOS", Help_videos$"Page.location")
+
+Help_videos <- Help_videos[order(Help_videos$Event.Label),]
+
+
+# Help_videos2 <- Help_videos %>%
+#   group_by(Event.Category) %>%
+#   summarize(
+#     Event.count = sum(Event.count),
+#     .groups = 'drop'  # This removes the grouping after summarization
+#   )
+Help_videos2<- Help_videos[,c(1,3,6)]
+Help_videos2 <- Help_videos2[order(Help_videos2$Page.title),]
+
+Help_videos2 <- Help_videos %>%
+  group_by(Page.title,Event.Category) %>%
+  summarize(
+    Event.count = sum(Event.count) # This removes the grouping after summarization
+  )
+
+ft<- flextable(Help_videos2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 0, add_h = 0)
+ft
+
+```
+
+
+**Figure for Table 8.** “Event Category” indicates what page the video was accessed from.  
+
+```{r video_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(Help_videos$"Page.location"))
+
+replace_special_characters <- function(df, col) {
+  # Ensure the column exists in the dataframe
+  if (!(col %in% names(df))) {
+    stop("The specified column does not exist in the dataframe.")
+  }
+  
+  # Replace '?', '=', and '%20' with spaces
+  df[[col]] <- gsub("\\?|=|%20", " ", df[[col]])
+  
+  return(df)
+}
+
+Help_videos3 <- replace_special_characters(Help_videos, "Page.location")
+
+
+ggplot(data = Help_videos3, aes(x = Event.Category, y = Event.count, fill = Page.location)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "ICE Help Videos")+ 
+  # scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) 
+#+theme(legend.position = "none")
+
+```
+
+# ICE Tools
+
+This section reports on how the user builds a query to run a tool. The user interactions with the Tools are reported under **Event.Action** and include selecting chemical lists or assays, or entering their own data, then running the tools and viewing the results. Other behaviors specific to a tool is also captured. The number of times each of these actions were generated are reported under **Total.Events**. 
+
+Due to the large number of Data Sets and Chemical Quick Lists selected to query tools, a detailed report on **assays_selected_for_query** and **chemical_list_selected_for_query** for each tool is presented in the **Appendix** of this document. 
+
+* **Terms and definitions reported under "Event.Action":**
+
+    + **Enter view:** Number of times the user opened the tool. 
+    + **run:** Number of times the user clicked on the "Run" button. 
+    + **reset:** Number of times the user resetted the query. 
+    + **results_displayed:**  Number of times the results were displayed. Interactions with graphs are reported under this event.
+    + **assays_selected_for_query:** Number of times the user selected from the assay selection box provided on the tool. These assays are later reported in a separate table under **Event.Label** and are grouped by **Category** of major * regulatory endpoints they are reporting on.  
+    + **chemical_list_selected_for_query:** Number of times the user selected from the Chemical Quick Lists provided in the tool.  These Chemical Quick Lists are later reported in a separate table under **Event.Label** and are grouped by **Category** they are related to.
+    + **chemicals_entered_for_query:** Number of times the user entered their own CASRNs in the User CASRNs box. 
+    + **chart_pagination:** Number of times the user clicked on forward and backward arrows to view graphs in different pages. 
+    + **data_filter_applied:** Number of times the different filters were applied on a graph. 
+    + **send_to_ :** Number of times the result CASRNs and DTXSID were sent to other ICE tools, or saved on clipboard. 
+
+
+## Chemical Search 
+In addition to the interactions listed above, this table reports the number of times the query was sent to other ICE tools or saved on clipboard. 
+
+
+```{r chemical_search, include=FALSE}
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+chemical_search$Category <- as.character(Tag_tree$Assay_Top_Level[match(chemical_search$Event.Label, Tag_tree$Event.Label)])
+# convert the column to character
+chemical_search$Event.Label <- as.character(chemical_search$Event.Label)
+# if the category is empty use the event lable instead
+chemical_search$Category <- coalesce(chemical_search$Category, chemical_search$Event.Label)
+# combine the counts of the items with same name
+chemical_search$"Event.count" <- as.numeric(chemical_search$"Event.count")
+Chem_search<- chemical_search %>% group_by(Event.Category, Event.Action) %>%summarize(Total.Events = sum(Event.count))
+Chem_search <- Chem_search[complete.cases(Chem_search$"Total.Events"),]
+```
+
+**Table 9.** Chemical Search Event Metrics
+```{r chemical_search_table, echo=FALSE}
+Chem_search<-Chem_search[order(Chem_search$Total.Events,decreasing=TRUE),]
+ft2<- flextable(Chem_search[,-1]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+ChemSearch_t<-Chem_search  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+**Figure for Table 9.** 
+
+```{r chemical_search_graph, fig.height = 6, fig.width = 10, echo=FALSE}
+colourCount <- length(unique(chemical_search$Event.Category))
+
+ggplot(data = chemical_search, aes(x = Event.Action, y = Event.count, fill = Event.Category)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Search")+ 
+  # scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+  theme(legend.position = "none")
+
+```
+
+
+```{r Mixture search, eval=FALSE, include=FALSE}
+## Mixture Search    (the tool was combined with Search)
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+#mixture_search$Category <- as.character(Tag_tree$Assay_Top_Level[match(mixture_search$Event.Label, Tag_tree$Event.Label)])
+# # convert the column to character
+# mixture_search$Event.Label <- as.character(mixture_search$Event.Label)
+# # if the category is empty use the event lable instead
+# mixture_search$Category <- coalesce(mixture_search$Category, mixture_search$Event.Label)
+# # combine the counts of the items with same name
+# mix_search<- mixture_search %>% group_by(Event.Category, Event.Action) %>% summarize(Total.Events = sum(Total.Events))
+
+#{r Mixture search table, echo=FALSE}
+# # **Table 9.** Mixture Search Event Metrics
+# ft2<- flextable(mix_search[,-1]) %>%
+#   theme_zebra() %>%
+#   autofit
+# 
+# #ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+# ft2
+
+
+
+#{r Mixture graph, echo=FALSE}
+# colourCount <- length(unique(mixture_search$Event.Category))
+# 
+# 
+# ggplot(data = mixture_search, aes(x = Event.Action, y = Total.Events, fill = Event.Category)) +
+#   geom_bar(stat = "identity")+ coord_flip()+labs(title = "Mixture Search")+
+#  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE)
+# scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+#   theme(legend.position = "none")
+
+```
+
+
+
+## Chemical Quest
+This tool only uses user-supplied chemical identifiers to build a query. **chart_pahenation** indicated how many times user went through different pages of results and opened the views. 
+
+
+```{r CQ, include=FALSE}
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+chemical_quest$Category <- as.character(Tag_tree$Assay_Sub_Level[match(chemical_quest$Event.Label, Tag_tree$Event.Label)])
+# convert the column to character
+chemical_quest$Event.Label <- as.character(chemical_quest$Event.Label)
+# if the category is empty use the event lable instead
+chemical_quest$Category <- coalesce(chemical_quest$Category, chemical_quest$Event.Label)
+# combine the counts of the items with same name
+chemical_quest$"Event.count" <- as.numeric(chemical_quest$"Event.count")
+CQ<- chemical_quest %>% group_by(Event.Category, Event.Action) %>% summarize(Total.Events = sum(Event.count))
+CQ <- CQ[complete.cases(CQ$"Total.Events"),]
+```
+
+**Table 10.** Chemical Quest Tool Metrics
+```{r CQ_table, echo=FALSE}
+CQ<-CQ[order(CQ$Total.Events, decreasing=TRUE),]
+ft2<- flextable(CQ[,-1]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+ChemQuest_t<-CQ 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+**Figure for Table 10.** 
+
+```{r CQ_graph, fig.height = 6, fig.width = 10, echo=FALSE}
+colourCount <- length(unique(chemical_quest$Event.Category))
+
+ggplot(data = chemical_quest, aes(x = Event.Action, y = Event.count, fill = Event.Category)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quest")+ 
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) + 
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+  theme(legend.position = "none")
+
+```
+
+
+
+## Curve Surfer
+This is beta version of the report for this tool. The chemical quick lists and assays selected are not captured here. The cHTS curved can be accessed either through running the tool (**curve_surfer_tool**) or viewed in the result table of ICE Search or IVIVE tool (**curve_surfer_workflow**). 
+
+```{r Curve_Surfer, echo=FALSE}
+
+#curve_surfer_tool <- rbind(curve_surfer_tool,conc_resp_workflow)
+curve_surfer_tool <- rbind(curve_surfer_tool,curve_surfer_workflow)
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+curve_surfer_tool$Category <- as.character(Tag_tree$Assay_Top_Level[match(curve_surfer_tool$Event.Label, Tag_tree$Event.Label)])
+# convert the column to character
+curve_surfer_tool$Event.Label <- as.character(curve_surfer_tool$Event.Label)
+# if the category is empty use the event lable instead
+curve_surfer_tool$Category <- coalesce(curve_surfer_tool$Category, curve_surfer_tool$Event.Label)
+# combine the counts of the items with same name
+curve_surfer_tool$"Total.Events" <- as.numeric(curve_surfer_tool$"Event.count")
+curve_surfer<- curve_surfer_tool %>% group_by(Event.Category, Event.Action) %>% summarize(Total.Events = sum(Event.count))
+
+
+```
+
+**Table 11.** Curve Surfer Event Metrics
+```{r Curve_Surfer_table, echo=FALSE}
+curve_surfer<-curve_surfer[order(curve_surfer$Total.Events, decreasing=TRUE),]
+ft2<- flextable(curve_surfer) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+curvSurf_t<-curve_surfer
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+**Figure for Table 11.** 
+
+```{r Curve_Surfer_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(curve_surfer$Event.Category))
+
+ggplot(data = curve_surfer, aes(x = Event.Action, y = Total.Events, fill = Event.Category)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Curve Surfer")+ 
+  # scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+#+ theme(legend.position = "none")
+
+```
+
+
+## PBPK
+This tool only uses Chemical Quick Lists or user-supplied CASRNs to build a query. Because the graphs are interactive, **"results_displayed"** event is captured every time the user performs an action like zoom in or out of plots.
+
+```{r PBPK, include=FALSE}
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+pbpk_workflow$Category <- as.character(Tag_tree$Assay_Sub_Level[match(pbpk_workflow$Event.Label, Tag_tree$Event.Label)])
+# convert the column to character
+pbpk_workflow$Event.Label <- as.character(pbpk_workflow$Event.Label)
+# if the category is empty use the event lable instead
+pbpk_workflow$Category <- coalesce(pbpk_workflow$Category, pbpk_workflow$Event.Label)
+# combine the counts of the items with same name
+pbpk_workflow$Event.count <- as.numeric(pbpk_workflow$Event.count)
+pbpk<- pbpk_workflow %>% group_by(Event.Category, Event.Action) %>% summarize(Total.Events = sum(Event.count))
+
+```
+
+**Table 12.** PBPK Tool Metrics
+```{r PBPK_table, echo=FALSE}
+pbpk<-pbpk[order(pbpk$Total.Events, decreasing=TRUE),]
+ft2<- flextable(pbpk[,-1]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+  pbpk_t<-pbpk
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+**Figure for Table 12.** 
+
+```{r PBPK_graph, fig.height = 6, fig.width = 10, echo=FALSE}
+colourCount <- length(unique(pbpk_workflow$Event.Category))
+
+ggplot(data = pbpk_workflow, aes(x = Event.Action, y = Event.count, fill = Event.Category)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "PBPK")+ 
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) + 
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+  theme(legend.position = "none")
+
+```
+
+
+
+
+
+## IVIVE
+In addition to use of data sets and chemical selection, the IVIVE tool records how many times the **user uploaded their own assay data**. Because the graphs are interactive, **"results_displayed"** event is captured every time the user performs an action like "overlay in vivo data".
+
+```{r ivive, include=FALSE}
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+ivive_workflow$Category <- as.character(Tag_tree$Assay_Top_Level[match(ivive_workflow$Event.Label, Tag_tree$Event.Label)])
+# convert the column to character
+ivive_workflow$Event.Label <- as.character(ivive_workflow$Event.Label)
+# if the category is empty use the event lable instead
+ivive_workflow$Category <- coalesce(ivive_workflow$Category, ivive_workflow$Event.Label)
+# combine the counts of the items with same name
+ivive_workflow$Total.Events <- as.numeric(ivive_workflow$Event.count)
+ivive<- ivive_workflow %>% group_by(Event.Category, Event.Action) %>% summarize(Total.Events = sum(Event.count))
+
+
+```
+
+**Table 13.** IVIVE Tool Metrics
+```{r iviv_table, echo=FALSE}
+
+ft2<- flextable(ivive[,-1]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+ivive_t<-ivive 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+**Figure for Table 13.** 
+
+```{r ivive_graph, fig.height = 6, fig.width = 10, echo=FALSE}
+colourCount <- length(unique(ivive_workflow$Event.Category))
+
+ggplot(data = ivive_workflow, aes(x = Event.Action, y = Event.count, fill = Event.Category)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "IVIVE")+ 
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) + 
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+  theme(legend.position = "none")
+
+```
+```{r}
+
+
+# Function to add suffix to column names
+add_suffix <- function(df, suffix) {
+  names(df) <- ifelse(names(df) == "y", "y", paste0(names(df), "_", suffix))
+  df
+}
+
+
+# Add suffixes to column names
+# ChemSearch_t <- add_suffix(ChemSearch_t, "ChemSearch")
+# ChemQuest_t <- add_suffix(ChemQuest_t, "ChemQuest")
+# curvSurf_t <- add_suffix(curvSurf_t, "curvSurf")
+# pbpk_t <- add_suffix(pbpk_t, "pbpk")
+# ivive_t <- add_suffix(ivive_t, "ivive")
+
+# Perform inner joins on the "y" column
+test_join <- ChemSearch_t %>%
+  inner_join(ChemQuest_t, by = "Event.Action") %>%
+  inner_join(curvSurf_t, by = "Event.Action") %>%
+  inner_join(pbpk_t, by = "Event.Action") %>%
+  inner_join(ivive_t, by = "Event.Action")
+
+
+
+```
+
+
+## Chemical Characterization
+This tool only uses Chemical Quick Lists or user-supplied CASRNs to build a query. Because the graphs are interactive, **"results_displayed"** event is captured every time the user performs an action like zoom in or out of plots.
+
+```{r cctool, include=FALSE}
+#match the event labels such as assay name or chemical list names with the tag tree and insert the tag in a new column
+chemical_characterization$Category <- as.character(Tag_tree$Assay_Top_Level[match(chemical_characterization$Event.Label, Tag_tree$Event.Label)])
+# convert the column to character
+chemical_characterization$Event.Label <- as.character(chemical_characterization$Event.Label)
+# if the category is empty use the event lable instead
+chemical_characterization$Category <- coalesce(chemical_characterization$Category, chemical_characterization$Event.Label)
+
+# combine the counts of the items with same name
+chemical_characterization$Total.Events <- as.numeric(chemical_characterization$Event.count)
+cctool<- chemical_characterization %>% group_by(Event.Category, Event.Action) %>% summarize(Total.Events = sum(Event.count))
+
+```
+
+**Table 14.** Chemical Characterization Tool Event Metrics
+```{r cctool_table, echo=FALSE}
+
+ft2<- flextable(cctool[,-1]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+**Figure for Table 14.**  
+
+```{r cctool_graph, fig.height = 6, fig.width = 10, echo=FALSE}
+colourCount <- length(unique(cctool$Event.Category))
+
+ggplot(data = cctool, aes(x = Event.Action, y = Total.Events, fill = Event.Category)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Characterization")+
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) + 
+  theme(legend.position = "none")
+```
+
+
+
+
+
+
+## Results Download
+
+
+This report shows the number of results downloaded per tool. All downloads are available in two formats, tab delimited text and Excel. Some tools generate multiple results.
+
+
+
+```{r results, include=FALSE}
+
+dd3$File_Name <- gsub("\\[REDACTED_TEL\\]", "", dd3$File_Name)
+
+Results<-as.data.frame(dd3[which(dd3$Source == "Results Download"),])
+
+Results$Category <- Tag_tree$Assay_Top_Level[match(Results$File_Name, Tag_tree$Event.Label)]
+Results$Category <- vapply(Results$File_Name, function(x) {
+  match_idx <- grep(x, Tag_tree$Event.Label)
+  if (length(match_idx) > 0) {
+    return(Tag_tree$Assay_Top_Level[match_idx[1]])
+  } else {
+    return(NA_character_)  # Use NA_character_ to ensure the result is a character vector
+  }
+}, FUN.VALUE = character(1))
+
+Results$Type  <- vapply(Results$File_Name, function(x) {
+  match_idx <- grep(x, Tag_tree$Event.Label)
+  if (length(match_idx) > 0) {
+    return(Tag_tree$Assay_Sub_Level[match_idx[1]])
+  } else {
+    return(NA_character_)  # Use NA_character_ to ensure the result is a character vector
+  }
+}, FUN.VALUE = character(1))
+
+
+
+
+#Results$Type <- Tag_tree$Assay_Sub_Level[match(Results$File_Name, Tag_tree$Event.Label)]
+
+Results <- Results[complete.cases(Results),]
+
+Results2<- Results %>% group_by(Category, File_Name, Type) %>% summarize(Number_of_Downloads = sum(Number_of_Downloads))
+
+
+```
+
+
+
+
+**Table 15.** Results Downloads
+```{r results_table, echo=FALSE}
+
+ft2<- flextable(Results2) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+**Figure for Table 15.** Graph combines multiple files downloaded from the same tool into a single data point.
+
+```{r gragh_results,fig.height = 6, fig.width = 10, echo=FALSE}
+colourCount <- length(unique(Results$Type))
+
+ggplot(data = Results, aes(x = Category, y = Number_of_Downloads, fill = Type)) +
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Results Download")+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE)
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+```
+
+
+
+
+
+## Users interactions with tools
+
+**Table 16.** Relationship between Event actions, categories and bounce rate.The source for the “not set” values within the event categories and event actions are not clear. Whether it’s from the tracking code, or delay in response to GA request or other issues are not clear yet.
+```{r Event_Actions,echo=FALSE }
+Actions$"Bounce.rate"<-round(Actions$"Bounce.rate", digits=3)
+ft2<- flextable(Actions) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+
+
+
+**Figure for Table 16.** 
+
+```{r Event Actions, fig.height = 6, fig.width = 10, echo=FALSE}
+
+colourCount = length(unique(Actions$`Event.Category`))
+width_scale <- 12
+
+ggplot(data = Actions, aes(x =`Event.Category` , y= `Bounce.rate`, fill = `Event.Action`))+
+   geom_bar(stat = "identity")+ labs(title = "ICE Event Category and Actions") + coord_flip()
+  # # #theme(legend.key=element_blank(),legend.position="bottom")+
+  # # theme(legend.text=ggplot2::element_text(size=width_scale),
+  # #                  legend.box.margin = margin(6, 6, 6, 6),
+  # #                  legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+  # #                  legend.position="bottom",
+  # #                  legend.key.size = grid::unit(width_scale/50, "inch"),
+  # #                  legend.key.width = grid::unit(width_scale/50, "inch"))+
+  # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+
+```
+
+
+
+
+
+
+
+
+
+
+
+# Browsers and operating systems
+The following table shows the different operating systems and browsers used to view pages as well as those used per sessions or engaged sessions. 
+
+**Table 17.** Browsers and operating systems
+```{r browser_table, echo=FALSE}
+
+
+
+#browser2= subset(browser, select = -c(Browser.version) ) 
+
+
+ft <- flextable(browser) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() %>%
+  footnote( i = 1, j = 1, ref_symbols = "*",
+            value = as_paragraph("Entries where ICE Homepage was presented instead of 404 Page Not found error"), part = "header")
+#ft<-  autofit(ft, add_w = 0, add_h = 0)
+ft
+```
+
+**Figure for Table 17.** 
+
+Browser and operating systems used for sessions. Chrome is the most widely used operating system followed by Edge. For next month we are planning to explore tools performances with respect to browser and operating systems. 
+
+```{r assay_search, echo=FALSE}
+
+colourCount = length(unique(browser$Browser))
+
+ggplot(data = browser, aes(x = Browser, y = Sessions,fill = Operating.system)) +
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Browswers used for the sessions")+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE)
+  scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+```
+
+
+# Appendix A
+
+A more detailed report on the demographic of the people visiting ICE. 
+
+**Table 1A.** Production Site Metrics
+```{r geography_A, echo=FALSE}
+ 
+Geography <- Geography[order( Geography$"Total.users", Geography$Country, Geography$Region, decreasing = TRUE),]
+
+Geography$"Views.per.user"<-round(Geography$"Views.per.user", digits=0)
+
+#Geography <- Geography[order(Geography$Users, Geography$Country, Geography$Region, decreasing = TRUE),]
+
+Geography <- subset(Geography, select = -c(Key.events, User.key.event.rate))
+
+Geography <- Geography %>%
+  mutate(across(where(is.numeric), ~ round(., digits = 1)))
+
+Geography$Engagement.rate <- format(Geography$Engagement.rate, nsmall = 2)
+Geography$Engaged.sessions.per.user <- format(Geography$Engaged.sessions.per.user, nsmall = 2)
+Geography$Average.engagement.time.per.session <- format(Geography$Average.engagement.time.per.session, nsmall = 2)
+
+
+
+ft<- flextable(Geography) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+#ft<-  autofit(ft, add_w = 1, add_h = 1)
+ft
+
+
+```
+
+
+# Appendix B
+
+Due to large number of assays and Chemical Quick Lists selected for running the tools, they are reported in more detail as followed. 
+
+## Chemical Search
+
+To run a chemical search query, users must specify at least one assay or chemical. Assays are organized in categories around major regulatory endpoints. 
+
+```{r assay_search2, echo=FALSE}
+# get the assays selected
+assay_search<- chemical_search[which(chemical_search$Event.Action=="assay_selected_for_query"),]
+
+assay_search$Event.Type <- as.character(Tag_tree$Event.Type[match(assay_search$Event.Label, Tag_tree$Event.Label)])
+
+assay_search<- assay_search %>% group_by(Event.Label, Category, Event.Type) %>% summarize(Total.Events = sum(Event.count))
+
+assay_search$Category <- gsub("AcetylcholinesteraseActivityModulation" , "Acetylcholinesterase Activity Modulation", assay_search$Category)
+
+
+assay_search$Category <- gsub("AdenosineReceptorModulation" , "Adenosine Receptor Modulation", assay_search$Category)
+
+
+assay_search$Category <- gsub("AdrenergicReceptorModulation" , "Adrenergic Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("DopamineReceptorModulation" , "Dopamine Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("DopamineTransporterActivityModulation" , "Dopamine Transporter Activity Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("RetinoicAcidReceptorModulation" , "Retinoic Acid Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("ATMoS,RatAcuteOralToxicity" , "ATMoS,Rat Acute Oral Toxicity", assay_search$Category)
+
+assay_search$Category <- gsub("GlutamateIonChannelReceptorModulation" , "Glutamate Ion Channel Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("Cancer-KCC4:EpigeneticAlterations" , "Cancer-KCC4:Epigenetic Alterations", assay_search$Category)
+
+assay_search$Category <- gsub("HistamineReceptorModulation" , "Histamine Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("MetabotropicGlutamateReceptorModulation" , "Metabotropic GlutamateReceptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("RatAcuteDermalToxicity" , "Rat Acute Dermal Toxicity", assay_search$Category)
+
+assay_search$Category <- gsub("RatAcuteInhalationToxicity" , "Rat Acute Inhalation Toxicity", assay_search$Category)
+
+
+assay_search$Category <- gsub("RatAcuteOralToxicity" , "Rat Acute Oral Toxicity", assay_search$Category)
+
+
+assay_search$Category <- gsub("RetinoicAcidReceptorModulation" , "Retinoic Acid Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("NorepinephrineTransporterModulation" , "Norepinephrine Transporter Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("MuscarinicAcetylcholineReceptorModulation" , "Muscarinic Acetylcholine Receptor Modulation", assay_search$Category)
+
+assay_search$Category <- gsub("Gamma-aminobutyricAcidReceptorModulation" , "Gamma-aminobutyric Acid Receptor Modulation", assay_search$Category)
+
+
+
+assay_search<-  assay_search[order(assay_search$Category),]
+```
+
+**Table 1B.** Assay Selection for Chemical Search
+```{r assay_search_table, echo=FALSE}
+
+ft2<- flextable(assay_search[,c(2,1,3, 4)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+
+```
+
+**Figure for Table 1B.** This is an overview of all the assays selected to query in the Chemical Search tool. They are grouped around major regulatory endpoints they report on. 
+
+```{r assay_search_graph, echo=FALSE, fig.height=12, fig.width=12}
+colourCount <- length(unique(assay_search$Event.Type))
+ggplot(data = assay_search, aes(x = Category, y = Total.Events, fill = Event.Type)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Assays Selected for Chemical Search")+  # scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+```
+
+
+
+
+```{r CQL_search, echo=FALSE}
+# get the assays selected
+CQL_search<- chemical_search[which(chemical_search$Event.Action=="chemical_list_selected_for_query"),]
+
+CQL_search<- CQL_search %>% group_by(Event.Label, Category) %>% summarize(Total.Events = sum(Event.count))
+
+CQL_search<- CQL_search[order(CQL_search$Category),]
+
+colnames(CQL_search)<- c("Event.Label", "List.Type", "Total.Events")
+```
+
+**Table 2B.** Chemical Quick List Use in Chemical Search
+```{r CQL_search_table, echo=FALSE}
+
+ft2<- flextable(CQL_search[,c(2,1,3)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+
+```
+
+**Figure for Table 2B.** This is an overview of all the Chemical Quick Lists selected to query in the Chemical Search tool. The Chemical Lists are grouped based on the "List.Type". 
+
+```{r CQL_search_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(CQL_search$Event.Label))
+width_scale = 6
+ggplot(data = CQL_search, aes(x = List.Type, y = Total.Events, fill = Event.Label)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quick Lists Selected for Chemical Search")+ 
+  theme(legend.text=ggplot2::element_text(size=width_scale),
+                   legend.box.margin = margin(6, 6, 6, 6),
+                   legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+                   legend.position="bottom",
+                   legend.key.size = grid::unit(width_scale/50, "inch"),
+                   legend.key.width = grid::unit(width_scale/50, "inch"))+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+```
+
+
+```{r assay_mixture, eval=FALSE, include=FALSE}
+
+# ## Mixture Search
+# #To run a mixture search query, users must specify at least one assay or chemical. Assays are organized in categories around major regulatory endpoints.
+# 
+# 
+# # # get the assays selected
+# #assay_mixture<- mixture_search[which(mixture_search$Event.Action=="assay_selected_for_query"),]
+# #
+# # assay_mixture$Event.Type <- as.character(Tag_tree$Event.Type[match(assay_mixture$Event.Label, Tag_tree$Event.Label)])
+# #
+# # assay_mixture<- assay_mixture %>% group_by(Event.Label, Category, Event.Type) %>% summarize(Total.Events = sum(Total.Events))
+# #
+# # assay_mixture<-  assay_mixture[order(assay_mixture$Category),]
+# 
+# #{r assay_mixture_table, echo=FALSE}
+# # **Table 3A.** Mixtures Search Assays Detailed Metricss
+# #
+# # ft2<- flextable(assay_mixture[,c(2,1,3,4)]) %>%
+# #   theme_zebra() %>%
+# #   autofit
+# #
+# # #ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+# # ft2
+# 
+# ```
+# 
+# ```{r assay_mixture, eval=FALSE, include=FALSE}
+# #{r assay mixture graph, echo=FALSE, fig.height=6, fig.width=10}
+# # **Figure for Table 3A.**
+# # colourCount <- length(unique(assay_mixture$Event.Type))
+# # 
+# # ggplot(data = assay_mixture, aes(x = Category, y = Total.Events, fill = Event.Type)) +
+# #   geom_bar(stat = "identity")+ coord_flip()+labs(title = "Assays Selected for Mixtures Search")+ #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE)
+# # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) +  theme(legend.position = "none")
+# 
+# 
+# #{r CQL_mixture,  include=FALSE}
+# # get the assays selected
+# # CQL_mixture<- mixture_search[which(mixture_search$Event.Action=="chemical_list_selected_for_query"),]
+# # 
+# # CQL_mixture<- CQL_mixture %>% group_by(Event.Label, Category) %>% summarize(Total.Events = sum(Total.Events))
+# # 
+# # CQL_mixture<- CQL_mixture[order(CQL_mixture$Category),]
+# # 
+# # colnames(CQL_mixture)<- c("Event.Label", "List.Type", "Total.Events")
+# 
+# 
+# 
+# #{r CQL_mixture_table, echo=FALSE}
+# # **Table 4A.** Mixtures Search Chemical Quick Lists Detailed Metrics
+# # 
+# # ft2<- flextable(CQL_mixture[,c(2,1,3)]) %>%
+# #   theme_zebra() %>%
+# #   autofit
+# # 
+# # #ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+# # ft2
+# 
+# 
+# 
+# #{r CQL mixture graph, echo=FALSE, fig.height=6, fig.width=10}
+# # **Figure for Table 4A.**
+# # 
+# # colourCount <- length(unique(CQL_mixture$Event.Label))
+# # 
+# # ggplot(data = CQL_mixture, aes(x = List.Type, y = Total.Events, fill = Event.Label)) +
+# #   geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quick Lists Selected for Mixture Search")+ #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE)
+# # scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+```
+## Curve Surfer
+
+To run a Curve Surfer, users must specify at least one assay or chemical. Assays are organized in categories around major regulatory endpoints. 
+
+
+```{r assay_curve}
+# get the assays selected
+assay_curve<- curve_surfer_tool[which(curve_surfer_tool$Event.Action=="assay_selected_for_query"),]
+
+assay_curve$Event.Type <- as.character(Tag_tree$Event.Type[match(assay_curve$Event.Label, Tag_tree$Event.Label)])
+
+assay_curve<- assay_curve%>% group_by(Event.Label, Category, Event.Type) %>% summarize(Total.Events = sum(Total.Events))
+
+
+phrases_to_fix <- c(
+  "NorepinephrineTransporterModulation" = "Norepinephrine Transporter Modulation",
+  "AcetylcholinesteraseActivityModulation" = "Acetylcholinesterase Activity Modulation",
+  "AdenosineReceptorModulation" = "Adenosine Receptor Modulation",
+  "AdrenergicReceptorModulation" = "Adrenergic Receptor Modulation",
+  "DopamineReceptorModulation" = "Dopamine Receptor Modulation",
+  "DopamineTransporterActivityModulation" = "Dopamine Transporter Activity Modulation",
+  "RetinoicAcidReceptorModulation" = "Retinoic Acid Receptor Modulation",
+  "ATMoS,RatAcuteOralToxicity" = "ATMoS,Rat Acute Oral Toxicity",
+  "GlutamateIonChannelReceptorModulation" = "Glutamate Ion Channel Receptor Modulation",
+  "Cancer-KCC4:EpigeneticAlterations" = "Cancer-KCC4:Epigenetic Alterations",
+  "HistamineReceptorModulation" = "Histamine Receptor Modulation",
+  "MetabotropicGlutamateReceptorModulation" ="Metabotropic GlutamateReceptor Modulation",
+  "AromataseActivityModulation" = "Aromatase Activity Modulation",
+  "AndrogenBiosynthesisandMetabolism" = "Androgen Biosynthesis and Metabolism",
+  "RatAcuteOralToxicity" = "Rat Acute Oral Toxicity",
+  "RetinoicAcidReceptorModulation" = "Retinoic Acid Receptor Modulation",
+  "NorepinephrineTransporterModulation" = "Norepinephrine Transporter Modulation",
+  "MuscarinicAcetylcholineReceptorModulation" = "Muscarinic Acetylcholine Receptor Modulation", 
+  "Gamma-aminobutyricAcidReceptorModulation" = "Gamma-aminobutyric Acid Receptor Modulation",
+  "EstrogenBiosynthesisandMetabolism" = "Estrogen Biosynthesis and Metabolism",
+  "SerotoninPlasmaMembraneTransporterModulation"="Serotonin Plasma Membrane Transporter Modulation",
+  "SerotoninReceptorModulation"="Serotonin Receptor Modulation",
+  "Sodium/IodideCotransporter" = "Sodium/Iodide Cotransporter",
+  "ThyroidHormone-GeneExpressionRegulation"="Thyroid Hormone - Gene Expression Regulation",
+  "ThyroidHormone-ThyroidHormoneMetabolicProcess"="Thyroid Hormone - Thyroid Hormone Metabolic Process",
+  "ThyroidHormoneBinding" = "Thyroid Hormone Binding",
+  "ThyroidHormoneBiosynthesis" = "Thyroid Hormone Biosynthesis",
+  "Thyrotropin-ReleasingHormoneReceptorModulation"="Thyrotropin-Releasing Hormone Receptor Modulation",
+  "ProgestogenBiosynthesisandMetabolism"="Progestogen Biosynthesis and Metabolism",
+  "OpioidReceptorModulation" = "Opioid Receptor Modulation",
+  "ProgestogenBiosynthesisandMetabolism" = "Progestogen Biosynthesis and Metabolism",
+  "CardioTox-ChangeinActionPotential" ="CardioTox- Change in Action Potential",
+  "CardioTox-ChangeinInotropy" = "CardioTox- Change in Inotropy",
+  "CardioTox-ChangeinVasoactivity" = "CardioTox - Change in Vasoactivity",
+  "Deiodinase, Iodotyrosine"="Deiodinase,Iodotyrosine",
+  "DART-NeuronalDevelopment"="DART-Neuronal Development"
+)
+
+
+
+# Define the columns you want to modify
+columns_to_modify <- c("Category", "Event.Label")
+
+
+replace_phrases <- function(text, replacements) {
+  for (pattern in names(replacements)) {
+    text <- gsub(pattern, replacements[[pattern]], text)
+  }
+  return(text)
+}
+
+
+assay_curve[columns_to_modify] <- lapply(assay_curve[columns_to_modify], function(col) {
+  sapply(col, replace_phrases, replacements = phrases_to_fix)
+})
+
+assay_curve<- assay_curve %>% group_by(Category, Event.Label,Event.Type) %>% summarize(Total.Events = sum(Total.Events))
+
+assay_curve<-  assay_curve[order(assay_curve$Category),]
+```
+
+**Table 3B.** Curve Surfer Assays Detailed Metrics
+```{r assay_curve_table 1, echo=FALSE}
+
+ft2<- flextable(assay_curve[,c(2,1,3,4)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+**Figure for Table 3B.** 
+
+```{r assay_curve_graph, fig.height=12, fig.width=10}
+colourCount <- length(unique(assay_curve$Event.Type))
+
+ggplot(data = assay_curve, aes(x = Category, y = Total.Events, fill = Event.Type)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Assays Selected for Curve Surfer")+ #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount)) +  theme(legend.position = "right")
+
+```
+
+
+
+```{r CQL_curve, echo=FALSE}
+# get the assays selected
+CQL_curve<- curve_surfer_tool[which(curve_surfer_tool$Event.Action=="chemical_list_selected_for_query"),]
+
+CQL_curve<- CQL_curve %>% group_by(Event.Label, Category) %>% summarize(Total.Events = sum(Total.Events))
+
+CQL_curve<- CQL_curve[order(CQL_curve$Category),]
+
+colnames(CQL_curve)<- c("Event.Label", "List.Type", "Total.Events")
+```
+
+**Table 4B.** Curve Surfer Chemical Quick Lists Detailed Metrics
+```{r CQL_curve_table, echo=FALSE}
+
+ft2<- flextable(CQL_curve[,c(2,1,3)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+
+```
+
+**Figure for Table 4B.** 
+
+```{r CQL_curve_graph, fig.height=6, fig.width=10}
+colourCount <- length(unique(CQL_curve$Event.Label))
+width_scale = 6
+ggplot(data = CQL_curve, aes(x = List.Type, y = Total.Events, fill = Event.Label)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quick Lists Selected for Curve Surfer")+ 
+  theme(legend.text=ggplot2::element_text(size=width_scale),
+                   legend.box.margin = margin(6, 6, 6, 6),
+                   legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+                   legend.position="bottom",
+                   legend.key.size = grid::unit(width_scale/50, "inch"),
+                   legend.key.width = grid::unit(width_scale/50, "inch"))+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+```
+
+
+## PBPK
+To run a PBPK query, users must specify at least one chemical either by selecting a Chemical Quick List or enter their own chemicals. 
+
+
+```{r CQL_pbpk, echo=FALSE}
+# get the assays selected
+CQL_pbpk<- pbpk_workflow[which(pbpk_workflow$Event.Action=="chemical_list_selected_for_query"),]
+
+CQL_pbpk<- CQL_pbpk %>% group_by(Event.Label, Category) %>% summarize(Total.Events = sum(Event.count))
+
+CQL_pbpk<- CQL_pbpk[order(CQL_pbpk$Category),]
+
+colnames(CQL_pbpk)<- c("Event.Label", "List.Type", "Total.Events")
+```
+
+**Table 5B.** PBPK Tool Detailed Metrics for Chemical Quick Lists 
+```{r CQL_pbpk_table, echo=FALSE}
+
+ft2<- flextable(CQL_pbpk[,c(2,1,3)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+
+```
+
+**Figure for Table 5B.** 
+
+```{r CQL_PBPK_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(CQL_pbpk$Event.Label))
+width_scale = 6
+ggplot(data = CQL_pbpk, aes(x = List.Type, y = Total.Events, fill = Event.Label)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quick Lists Selected for PBPK Tool")+ 
+  theme(legend.text=ggplot2::element_text(size=width_scale),
+                   legend.box.margin = margin(6, 6, 6, 6),
+                   legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+                   legend.position="bottom",
+                   legend.key.size = grid::unit(width_scale/50, "inch"),
+                   legend.key.width = grid::unit(width_scale/50, "inch"))+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+```
+
+
+## IVIVE
+
+To run an IVIVE query, users must specify at least one assay or chemical. Assays are organized in categories around major regulatory endpoints. 
+
+```{r assay_ivive, echo=FALSE}
+# get the assays selected
+assay_ivive<- ivive_workflow[which(ivive_workflow$Event.Action=="assay_selected_for_query"),]
+
+assay_ivive$Event.Type <- as.character(Tag_tree$Event.Type[match(assay_ivive$Event.Label, Tag_tree$Event.Label)])
+
+assay_ivive<- assay_ivive %>% group_by(Event.Label, Category, Event.Type) %>% summarize(Total.Events = sum(Total.Events))
+
+assay_ivive<-  assay_ivive[order(assay_ivive$Category),]
+
+
+```
+
+
+```{r assay_ivive_table, echo=FALSE}
+
+
+
+columns_to_modify2 <- c("Category", "Event.Label")
+
+phrases_to_fix2 <- c(
+"AdrenergicReceptorModulation"= "Adrenergic Receptor Modulation",
+"BileAcidMediatedEnergyHomeostasis" = "Bile Acid Mediated Energy Homeostasis",
+"ButyrylcholinesteraseActivityModulation" = "Butyrylcholinesterase Activity Modulation",
+"CytochromeP450ActivityModulation" = "Cytochrome P450 Activity Modulation",
+"HistamineReceptorModulation" = "Histamine Receptor Modulation",
+"MonoamineOxidaseActivityModulation" = "Monoamine Oxidase Activity Modulation",
+"NicotinicAcidReceptorModulation" = "Nicotinic Acid Receptor Modulation",
+"NorepinephrineTransporterModulation" = "Norepinephrine Transporter Modulation",
+"OpioidReceptorModulation" = "Opioid Receptor Modulation",
+"RetinoicAcidReceptorModulation" = "Retinoic Acid Receptor Modulation",
+"SerotoninPlasmaMembraneTransporterModulation" = "Serotonin PlasmaMembrane Transporter Modulation",
+"SerotoninReceptorModulation" = "Serotonin Receptor Modulation",
+"Sodium/IodideCotransporter" = "Sodium/Iodide Cotransporter",
+"AcuteTox-ImmuneandInflammatoryResponse" = "AcuteTox - Immune and Inflammatory Response",
+"AcuteTox-NeuronalTransmission" = "AcuteTox - Neuronal Transmission",
+"AcuteTox-OxidativeStress" = "AcuteTox-Oxidative Stress",
+"AcuteTox-p53SignalingPathway" = "AcuteTox-p53 Signaling Pathway",
+"AcuteTox-SteroidHormoneMetabolism" = "AcuteTox - Steroid Hormone Metabolism",
+"DART-NeuronalDevelopment" = "DART - Neuronal Development",
+"DART-NeuronalTransmission" = "DART - Neuronal Transmission",
+"AcuteTox-EnergyMetabolismProcess" = "AcuteTox - Energy Metabolism Process",
+"PregnaneXReceptorModulation" = "Pregnane XReceptor Modulation"
+)
+
+replace_phrases <- function(text, replacements) {
+  for (pattern in names(replacements)) {
+    text <- gsub(pattern, replacements[[pattern]], text)
+  }
+  return(text)
+}
+
+
+assay_ivive[columns_to_modify2] <- lapply(assay_ivive[columns_to_modify2], function(col) {
+  sapply(col, replace_phrases, replacements = phrases_to_fix2)
+})
+
+assay_ivive<- assay_ivive %>% group_by(Category, Event.Label,Event.Type) %>% summarize(Total.Events = sum(Total.Events))
+
+
+```
+
+
+**Table 6B.** IVIVE assays selected metrics
+```{r assay_curve_table, echo=FALSE}
+ft2<- flextable(assay_ivive[,c(2,1,3,4)]) %>% 
+  set_table_properties(layout = "autofit") %>% 
+  theme_zebra() 
+ # autofit 
+
+ft2<-  autofit(ft2, add_w = 0, add_h = 0) 
+ft2
+```
+
+
+**Figure for Table 6B** 
+
+```{r assay_ivive_graph, echo=FALSE, fig.height=10, fig.width=10}
+
+colourCount <- length(unique(assay_ivive$Event.Type))
+
+ggplot(data = assay_ivive, aes(x = Category, y = Total.Events, fill = Event.Type)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Assays Selected for IVIVE Tool")+ #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+#+theme(legend.position = "none")
+
+
+```
+
+
+```{r CQL_ivive, echo=FALSE}
+# get the assays selected
+CQL_ivive<- ivive_workflow[which(ivive_workflow$Event.Action=="chemical_list_selected_for_query"),]
+
+CQL_ivive<- CQL_ivive %>% group_by(Event.Label, Category) %>% summarize(Total.Events = sum(Total.Events))
+
+CQL_ivive<- CQL_ivive[order(CQL_ivive$Category),]
+
+colnames(CQL_ivive)<- c("Event.Label", "List.Type", "Total.Events")
+```
+
+**Table 7B.** IVIVE Tool Detailed Metrics for Chemical Quick Lists 
+```{r CQL_ivive_table, echo=FALSE}
+
+ft2<- flextable(CQL_ivive[,c(2,1,3)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra() 
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+```
+
+**Figure for Table 7B.** 
+
+```{r CQL_ivive_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(CQL_ivive$Event.Label))
+width_scale = 6
+ggplot(data = CQL_ivive, aes(x = List.Type, y = Total.Events, fill = Event.Label)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quick Lists Selected for IVIVE Tool")+ 
+  theme(legend.text=ggplot2::element_text(size=width_scale),
+                   legend.box.margin = margin(6, 6, 6, 6),
+                   legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+                   legend.position="bottom",
+                   legend.key.size = grid::unit(width_scale/50, "inch"),
+                   legend.key.width = grid::unit(width_scale/50, "inch"))+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+```
+
+
+## Chemical Characterization
+
+
+```{r CQL_cctool, echo=FALSE}
+
+# get the assays selected
+
+CQL_cctool <- chemical_characterization[grep("chemical_list_selected_for_query_list", chemical_characterization$Event.Action), ]
+
+CQL_cctool<- CQL_cctool %>% group_by(Event.Label, Category) %>% summarize(Total.Events = sum(Total.Events))
+
+CQL_cctool<- CQL_cctool[order(CQL_cctool$Category),]
+
+colnames(CQL_cctool)<- c("Event.Label", "List.Type", "Total.Events")
+
+```
+
+**Table 8B.** Chemical Characterization Tool chemical quick lists selected metrics
+```{r CQL_cctool_table, echo=FALSE}
+
+ft2<- flextable(CQL_cctool[,c(2,1,3)]) %>%
+  set_table_properties(layout = "autofit") %>%
+  theme_zebra()
+  
+
+#ft2<-  autofit(ft2, add_w = 0, add_h = 0)
+ft2
+
+
+```
+
+**Figure for Table 8B.**  
+
+```{r CQL_cctool_graph, echo=FALSE, fig.height=6, fig.width=10}
+colourCount <- length(unique(CQL_cctool$Event.Label))
+width_scale = 6
+ggplot(data = CQL_cctool, aes(x = List.Type, y = Total.Events, fill = Event.Label)) + 
+  geom_bar(stat = "identity")+ coord_flip()+labs(title = "Chemical Quick Lists Selected for Chemical Characterization Tool")+ 
+  theme(legend.text=ggplot2::element_text(size=width_scale),
+                   legend.box.margin = margin(6, 6, 6, 6),
+                   legend.title=ggplot2::element_text(size=1.5*width_scale,face="bold"),
+                   legend.position="bottom",
+                   legend.key.size = grid::unit(width_scale/50, "inch"),
+                   legend.key.width = grid::unit(width_scale/50, "inch"))+
+  #scale_color_viridis(discrete = TRUE, option = "D")+ scale_fill_viridis(discrete = TRUE) 
+scale_fill_manual(values = colorRampPalette(brewer.pal(8, "Dark2"))(colourCount))
+
+```
+

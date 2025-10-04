@@ -1,0 +1,355 @@
+---
+title: "ICE Annual Analytics Report"
+ooutput:
+  word_document:
+    toc: yes
+date: "01/01/2021-05/31/2021"
+output: 
+  word_document:
+    toc: yes
+always_allow_html: yes
+---
+
+```{r setup1, include=FALSE}
+rm(list = ls())
+```
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo=FALSE, warning=FALSE, message=FALSE)
+```
+
+# ICE Analytics
+This is a compiled report of **unsampled data** from Google Analytics for ICE Production (public) site. The Test site metrics has been removed. This report contains summary information on user statistics from the live site and they represent site use during each month in the year of 2020.
+
+As projected, ICE had more traffic and interactions during the month of new releases and meetings. September and October had the most views and interactions due to SACATM and ASCCT meetings. This year due to cancelation of the Society of Toxicology (SOT) meeting in March, ICE did not receive as many views and interactions as expected.
+
+Dates of new releases:
+
+  1. **ICE 3.3: March 2021**
+  2. **ICE 3.3.1: April 2021**
+  3. **ICE 3.4: June 2021**
+
+
+Other meetings and announcements:
+
+  1. **NICEATM News announcment: March 16, 2021**
+  2. **SOT Presentations: March 22-23, 2021**
+  3. **QSAr 2021 meeting: June 9-10, 2021**
+
+  
+
+
+
+
+```{r files, include=FALSE}
+library(dplyr)
+library(tidyverse)
+library(reshape2)
+library(ggplot2)
+library(forcats)
+library(plotly)
+library(viridis)
+library(RColorBrewer)
+library(xlsx)
+library(knitr)
+library(magrittr)
+library(flextable)
+
+# This is a data frame for making sure the month are numbered proparly in the tables and graphs
+a <- as.data.frame(c( "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"))
+b <-as.data.frame( c( "01-January", "02-February", "03-March", "04-April", "05-May", "06-June", "07-July", "08-August", "09-September", "10-October", "11-November", "12-December"))
+
+Month_order <- cbind(a,b)
+colnames(Month_order)<- c("a", "b")
+
+```
+
+# ICE Overall Visits Metrics
+These metrics were generated based on user's activity on the ICE live site. 
+
+* **Terms and definitions:**
+
+  * **Users (visitor):** Number of unique users that visited the page; and initiated at least one session during the date range. 
+
+  * **New Users:** Number of first-time users during the selected date range. 
+
+  * **Pageviews:** Number of times a page was viewed. Example: a single user loading a page five times in a session will generate five pageviews. If a user returns to a page from a subsequent page using the browser’s back arrow, this will count as two views on the first page.
+
+  * **Unique Pageviews:** Number of sessions during which a page was viewed at least once. There can only be one unique pageview per page per session. Example: a single user loading a specific page five times will only generate one unique page view of the page per session.
+
+  * **Bounce rate:** The percent of visits where a user leaves the website without viewing anything other than the landing page. Depending on the page, we would want this to be high (text pages) or lower (tools pages).
+
+  * **Avg Time on Page:** Average time (in seconds) a user interacts with the page. If the user leaves the site after viewing only one page (recorded as a "bounce") no time is recorded. Google can’t measure time spent on the page if it’s the last page visited.
+
+```{r data, echo=FALSE}
+
+
+setwd("../2021/compiled/overall site visits/monthly/")
+temp_vis = list.files(pattern="*.csv")
+visits <- data.frame() # create an empty data frame
+
+# read all the unsampled files and save int o one data frame
+for (i in 1:length(temp_vis)) {
+  # read the files
+  bs1 <- read.csv(temp_vis[i],skip=35, nrows=1)
+ # add the month to data in a new column
+  bs1$Month <- str_extract(temp_vis[i], pattern="^.*(?=\\.)")
+  # appened to the data frame
+  visits <- rbind(visits, bs1)
+
+}
+# reorder the dataframe
+visits <- visits[,c(7,1:6)]
+# make sure all coumns are numeric
+visits[sapply(visits[,-1], is.factor)] <- lapply(visits[sapply(visits[,-1], is.factor)], function(x) as.numeric(as.character(x)))
+# replace NA with 0
+visits[is.na(visits)] <- 0
+# rename the columns
+colnames(visits)<- c("Month", "Users",	"New_Users",	"Pageviews",	"Unique_Pageviews",	"Bounce_Rate_perc.",	"Avg_Time_on_Page_sec.")
+# match the month name with the proper name and number from the Month_order dataframe
+visits$Month <- as.character(Month_order$b[match(visits$Month, Month_order$a)])
+# reorder the rows
+visits <- visits[order(visits$Month),]
+
+
+
+library(lubridate)
+res <- hms(visits$Avg_Time_on_Page_sec.)        # format to 'hours:minutes:seconds'
+sec <-as.character(hour(res)*360 + seconds(res))       # convert hours to minutes, and add minutes)
+sec <- gsub("S","", sec)   # remove S from the numbers
+
+visits$Avg_Time_on_Page_sec. <- sec
+visits$Bounce_Rate_perc. <- gsub("%", "", visits$Bounce_Rate_perc.)
+visits$Pageviews <- gsub(",","", visits$Pageviews)
+visits$Unique_Pageviews <- gsub(",","", visits$Unique_Pageviews)
+
+
+```
+
+
+**Table 1.** Overall Site Metrics
+```{r visits table a, echo=FALSE}
+ 
+
+ft<- flextable(visits) %>%
+  theme_zebra() 
+
+ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+
+**Figure for Table 1:** Site Metrics Comparing ICE views for each month. 
+
+
+```{r visits graph a, fig.height = 10, fig.width = 10, echo=FALSE}
+ 
+vis <- melt(visits, id.vars = "Month")
+vis$value <- as.numeric(vis$value)
+# make sure enough colors are being considered from Dark 2 pallete
+colourCount <- length(unique(visits$Month))
+
+ggplot(vis, aes(x=variable, y=value, fill=Month)) + 
+  geom_bar(stat = "identity", position = "dodge") +
+  coord_flip() + 
+  guides(fill = guide_legend())+
+  scale_fill_manual(values = colorRampPalette(brewer.pal(12, "Dark2"))(colourCount))
+
+```
+
+
+# ICE Tools
+This reports also include the metrics for numbers of times a user entered a tool, ran it, and viewed the results. These tools include Chemical Search, Mixture Search, IVIVE, and Chemical Characterization. The metrics for Machine Learning are not reported since the tool was removed from ICE in March for the SOT release.
+
+Updates to ICE tools in each release:
+
+  * **ICE 3.0 (March 2020):** This release had a new, more user-friendly layout. Mapping of cHTS assays to select toxicity endpoints based on modes of action to help inform assay selection. IVIVE user in vitro import feature. Expanded user selection of exposure parameters. New PBTK model from the EPA's httk v 1.9.2 package. New in vitro dermal irritation data was added. Updated OPERA chemical property predictions for over 800,000 chemicals, and mapping Tox21 assays to controlled terms from the NCI Metathesaurus. 
+  
+  * **ICE 3.0.1 (April 2020):** This small release includes new PDF user guides, adding chemical identifiers to chemcial lists and new cancer related chemical quick lists. 
+  
+  * **ICE 3.0.2 (June 2020):** This is also a small release for fixing bugs.
+  
+  * **ICE 3.1 (July 2020):** In this release new measured ADME parameter data and 2 chemical quick lists were added. Users can send Chemical Search or Mixture Search query results to EPA dashboard. PCA plots were added to the Chemical Characterization tool, along with some updates to IVIVE in vitro assay selection and filtering.
+  
+  * **ICE 3.2 (October 2020):** New ADME and inhalation models were added to IVIVE. Other features include dynamic PCA plots and adding links to CEBS database through CASRNs in Chemical Search results. 
+  
+
+## Entering the Tool
+These metrics were generated as number of times the user enters the tool either from the homepage thumbnails, or from the tabs on top of the homepage. 
+
+
+```{r enter, echo=FALSE}
+setwd("../2021/compiled/downloads/")
+temp = list.files(pattern="*.csv")
+df_events <- data.frame()
+
+# read the files and subset for enter_view
+for (i in 1:length(temp)) {
+  bsorg <- read.csv(temp[i])
+  bs <- subset(bsorg, Event.Action =="enter_view"& Event.Category!="documentation",)
+  # make sure the counts are numeric
+  bs$Total.Events<- as.numeric(bs$Total.Events)
+  # group the files counts with same name
+  bs <- bs %>% group_by(Event.Category) %>% summarize(Total.Events = sum(Total.Events))
+  bs$Month <- str_extract(temp[i], pattern="^.*(?=\\.)")
+
+  df_events <- rbind(df_events, bs)
+
+}
+# match the names of the month to the proper name and number from Month_order
+df_events$Month <- as.character(Month_order$b[match(df_events$Month, Month_order$a)])
+df_events <- subset(df_events, Event.Category!="machine_learning") # remove machine learning (removed during SOT release)
+# go from long to wide format
+events_w <- dcast(df_events, Month ~ Event.Category, value.var = "Total.Events")
+# reorder the data frame
+#events_w <- events_w[order(events_w$Month),]
+
+```
+
+**Table 2.** ICE Tools Enteries
+```{r enter table a, echo=FALSE}
+ 
+
+ft<- flextable(events_w) %>%
+  theme_zebra() 
+
+ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+**Figure for Table 2.** ICE Tools Entries Comparing Every Month
+
+```{r enter graph a, fig.height = 10, fig.width = 10,echo=FALSE}
+
+# get the correct cound of colors for Dark 2 pallete
+colourCount <- length(unique(events_w$Month))
+
+ggplot(df_events, aes(x=Event.Category, y=Total.Events, fill=Month)) + 
+  geom_bar(stat = "identity", position = "dodge") +
+  coord_flip() + 
+  guides(fill = guide_legend())+
+  scale_fill_manual(values = colorRampPalette(brewer.pal(12, "Dark2"))(colourCount)) 
+```
+
+## Running the Tool
+These metrics were generated as number of times the user click on the "Run" button in the tools page. 
+
+```{r run, echo=FALSE}
+setwd("../2021/compiled/downloads/")
+temp = list.files(pattern="*.csv")
+df_run <- data.frame()
+
+# read the files and subset for Run
+for (i in 1:length(temp)) {
+
+  bsorg <- read.csv(temp[i])
+  bs <- subset(bsorg, Event.Action =="search"& Event.Category!="documentation"|Event.Action =="run"& Event.Category!="documentation",)
+  # make sure the counts are numeric
+  bs$Total.Events<- as.numeric(bs$Total.Events)
+  # group the files counts with same name
+  bs <- bs %>% group_by(Event.Category) %>% summarize(Total.Events = sum(Total.Events))
+  bs$Month <- str_extract(temp[i], pattern="^.*(?=\\.)")
+
+  df_run <- rbind(df_run, bs)
+
+}
+# match the proper name and number of the month with Month_order data frame
+df_run$Month <- as.character(Month_order$b[match(df_run$Month, Month_order$a)])
+# go from long to wide format
+run_w <- dcast(df_run, Month ~ Event.Category, value.var = "Total.Events")
+# reorder the table
+#run_w <- run_w[order(run_w$Month),]
+
+
+```
+
+
+**Table 3.** ICE Tools Runs
+```{r run table a, echo=FALSE}
+ 
+
+ft<- flextable(run_w) %>%
+  theme_zebra() 
+
+ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+**Figure for Table 3.** ICE Tools Runs Comparing Every Month
+
+```{r run graph a, fig.height = 10, fig.width = 10,echo=FALSE}
+
+# get the corerct count for Dark 2 palette 
+colourCount <- length(unique(run_w$Month))
+
+ggplot(df_run, aes(x=Event.Category, y=Total.Events, fill=Month)) + 
+  geom_bar(stat = "identity", position = "dodge") +
+  coord_flip() + 
+  guides(fill = guide_legend())+
+  scale_fill_manual(values = colorRampPalette(brewer.pal(12, "Dark2"))(colourCount))
+```
+
+## Viewing the Results
+These metrics were generated as number of times the results were displayed. Interactions with graphs are reported under this event.
+
+
+```{r results, echo=FALSE}
+setwd("../2020/compiled/downloads/")
+temp = list.files(pattern="*.csv")
+df_results <- data.frame()
+
+# read the files and subset for the results displayed
+for (i in 1:length(temp)) {
+  bsorg <- read.csv(temp[i])
+  bs <- subset(bsorg, Event.Action =="results_displayed"& Event.Category!="documentation",)
+  # make sure the counts are numeric
+  bs$Total.Events<- as.numeric(bs$Total.Events)
+  # group the files counts with same name
+  bs <- bs %>% group_by(Event.Category) %>% summarize(Total.Events = sum(Total.Events))
+  bs$Month <- str_extract(temp[i], pattern="^.*(?=\\.)")
+
+  df_results <- rbind(df_results, bs)
+
+}
+
+
+# match the proper name and number for the month 
+df_results$Month <- as.character(Month_order$b[match(df_results$Month, Month_order$a)])
+# format from long to wide
+results_w <- dcast(df_results, Month ~ Event.Category, value.var = "Total.Events")
+# re order the table
+#results_w <- results_w[order(results_w$Month),]
+
+
+```
+
+
+**Table 3.** ICE Tools Results Displayed
+```{r results table a, echo=FALSE}
+ 
+
+ft<- flextable(results_w) %>%
+  theme_zebra() 
+
+ft<-  autofit(ft, add_w = 0, add_h = 0)
+
+ft
+```
+
+**Figure for Table 3.** ICE Tools Results Displayed Comparing Every Month
+
+```{r results graph a, fig.height = 10, fig.width = 10,echo=FALSE}
+
+# get the correct count of colors from Dark 2 palette
+colourCount <- length(unique(results_w$Month))
+
+ggplot(df_results, aes(x=Event.Category, y=Total.Events, fill=Month)) + 
+  geom_bar(stat = "identity", position = "dodge") +
+  coord_flip() + 
+  guides(fill = guide_legend())+
+  scale_fill_manual(values = colorRampPalette(brewer.pal(12, "Dark2"))(colourCount))
+```
